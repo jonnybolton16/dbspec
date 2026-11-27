@@ -23,6 +23,14 @@ def _strip_string_attrs(obj: object, *attrs: str) -> None:
             object.__setattr__(obj, attr_name, value.strip())
 
 
+class DBSpecFileModel:
+    """Base class for DBSpec file type models.
+
+    Models representing the main component of a DBSpec file, such as
+    `Table`, should inherit from this class.
+    """
+
+
 @dataclass(frozen=True)
 class Identity:
     """A column identity definition.
@@ -236,7 +244,7 @@ class TableName:
 
 
 @dataclass(frozen=True)
-class Table:
+class Table(DBSpecFileModel):
     """A database table definition.
 
     Add columns and keys using the `add_column` and `add_key` methods.
