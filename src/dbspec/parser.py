@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 import re
 
-from dbspec.errors import DBSpecModelError, DBSpecParseError
+from dbspec.errors import DBSpecFileError, DBSpecModelError, DBSpecParseError
 from dbspec.identifiers import BRACKETED_IDENTIFIER, VALID_IDENTIFIER
 from dbspec.models import (
     Column,
