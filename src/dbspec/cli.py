@@ -72,4 +72,8 @@ def main() -> int:
         command_parsers[args.command].print_help(file=stderr)
         return 2
 
-    return _error(f"DBSpec CLI in development: {args.__dict__}")
+    # handle not-yet-implemented commands
+    if args.command in ("diff", "apply"):
+        return _error(f"dbspec {args.command}: not yet implemented")
+
+    return _error(f"dbspec: unhandled command {args.command!r}")
