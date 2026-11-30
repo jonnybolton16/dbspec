@@ -7,7 +7,7 @@ loader, with their content passed to the parser.
 from enum import StrEnum
 from pathlib import Path
 
-from dbspec.errors import DBSpecError, DBSpecFileError
+from dbspec.errors import DBSpecError, DBSpecFileError, DBSpecLoadError
 from dbspec.models import Database, DBSpecFileModel, Table
 from dbspec.parser import parse_dbspec_file
 
