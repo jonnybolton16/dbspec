@@ -10,6 +10,7 @@ from pathlib import Path
 from dbspec.errors import (
     DBSpecError,
     DBSpecFileError,
+    DBSpecLoadError,
 )
 from dbspec.models import Database, DBSpecFileModel, Table
 from dbspec.parser import parse_dbspec_file
