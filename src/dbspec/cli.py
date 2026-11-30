@@ -3,6 +3,8 @@
 from argparse import ArgumentParser
 from sys import stderr
 
+from dbspec.loader import SymlinkPolicy
+
 
 def _build_parser() -> tuple[ArgumentParser, dict[str, ArgumentParser]]:
     """Build the argument parser for the DBSpec CLI."""
@@ -15,6 +17,25 @@ def _build_parser() -> tuple[ArgumentParser, dict[str, ArgumentParser]]:
     # shared "path" argument
     shared.add_argument("path", nargs="?", help="path to file or directory")
 
+    # shared mutually-exclusive "--follow|skip-symlinks" arguments
+    symlink_group = shared.add_argument_group(
+        "symlink handling",
+        "symlinks found during directory traversal cause an error by default.",
+    )
+    symlink_options = symlink_group.add_mutually_exclusive_group()
+    for arg, const_val, help_text in (
+        ("--follow-symlinks", "follow", "follow symlinks"),
+        ("--skip-symlinks", "skip", "skip symlinks"),
+    ):
+        symlink_options.add_argument(
+            arg,
+            dest="symlink_policy",
+            action="store_const",
+            const=SymlinkPolicy(const_val),
+            help=f"{help_text} found during directory traversal",
+        )
+    shared.set_defaults(symlink_policy=SymlinkPolicy.RAISE)
+
     # command subparsers
     commands = root_parser.add_subparsers(dest="command")
     command_parsers = {
@@ -23,6 +44,7 @@ def _build_parser() -> tuple[ArgumentParser, dict[str, ArgumentParser]]:
             help=help_text,
             description=f"DBSpec {cmd}: {help_text}",
             parents=[shared],
+            allow_abbrev=False,
         )
         for cmd, help_text in (
             ("check", "parse and validate DBSpec files"),
