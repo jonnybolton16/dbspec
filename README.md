@@ -26,9 +26,7 @@ These queries are structured to be idempotent, so a change to the schema can be 
 The `dbspec` CLI provides three core operations:
 * `dbspec check` — parse and validate `DBSpec` files without connecting to a database.
 * `dbspec diff` — compare the validated definitions with the current database schema, generating the SQL required to reconcile them.
-* `dbspec execute` — apply the required changes to the database.
-
-> **Note:** The `DBSpec` CLI is not yet developed. The interface shown above is illustrative.
+* `dbspec apply` — apply the required changes to the database.
 
 ## Grammar
 
@@ -37,3 +35,5 @@ The `DBSpec` tooling requires the `.dbspec` file format to follow strict grammar
 ## Status
 
 `DBSpec` is currently under development.
+
+The `check` command is nearing completion; the other commands have not yet been developed. Useage and syntax may change.

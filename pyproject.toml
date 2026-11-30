@@ -1,7 +1,7 @@
 [project]
 name = "dbspec"
 dynamic = ["version"]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [
   { name = "Jonny Bolton", email = "jonny.bolton16@gmail.com" },
 ]
@@ -30,17 +30,20 @@ addopts = ["--import-mode=importlib"]
 [tool.ruff]
 extend-exclude = ["src/dbspec/_version.py"]
 line-length = 79
-target-version = "py311"
 
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "COM812", # trailing commas, use formatter instead
-    "CPY001", # copyright notice, not required
-    "ERA001", # commented-out code, useful when developing
-    "FIX002", # todos, useful when developing
-    "TD002",  # todo author, not required
-    "TD003",  # todo link, not required
+    "C901",    # complex functions, allowed
+    "COM812",  # trailing commas, use formatter instead
+    "CPY001",  # copyright notice, not required
+    "ERA001",  # commented-out code, useful when developing
+    "FIX002",  # TODOs, useful when developing
+    "PLR0912", # complex functions, allowed
+    "PLR0915", # complex functions, allowed
+    "TC003",   # TYPE_CHECKING imports, not required
+    "TD002",   # TODO author, not required
+    "TD003",   # TODO link, not required
 ]
 
 [tool.ruff.lint.isort]
@@ -50,6 +53,9 @@ force-sort-within-sections = true
 "tests/**/*.py" = [
   "INP001", # tests is not a package
   "S101",   # assertions, used by pytest
+]
+"src/dbspec/cli.py" = [
+  "T201", # prints, used by cli
 ]
 
 [tool.ruff.lint.pycodestyle]
