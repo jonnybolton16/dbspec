@@ -54,6 +54,9 @@ force-sort-within-sections = true
   "INP001", # tests is not a package
   "S101",   # assertions, used by pytest
 ]
+"src/dbspec/cli.py" = [
+  "T201", # prints, used by cli
+]
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 72
