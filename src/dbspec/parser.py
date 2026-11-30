@@ -612,19 +612,15 @@ def parse_key_declaration(declaration: str) -> Key:
         if ordered_matches
         else references_part
     )
-    (referenced_schema, referenced_table_name, referenced_column_list) = (
-        _extract_fullmatch_groups(
-            rf"{VALID_SCHEMA_TABLE}(\s+.*|\s*\(.*|)",
-            reference_target,
-            f"Invalid REFERENCES target: {reference_target!r}",
-            flags=re.IGNORECASE,
-        )
+    (ref_schema, ref_table_name, ref_column_list) = _extract_fullmatch_groups(
+        rf"{VALID_SCHEMA_TABLE}(\s+.*|\s*\(.*|)",
+        reference_target,
+        f"Invalid REFERENCES target: {reference_target!r}",
+        flags=re.IGNORECASE,
     )
-    referenced_table = TableName(
-        schema=referenced_schema, name=referenced_table_name
-    )
-    referenced_columns = _parse_csv_identifier_list(
-        referenced_column_list.strip(), "REFERENCES <column_list>"
+    ref_table = TableName(schema=ref_schema, name=ref_table_name)
+    ref_columns = _parse_csv_identifier_list(
+        ref_column_list.strip(), "REFERENCES <column_list>"
     )
 
     # extract, validate and normalise <action>
@@ -656,8 +652,8 @@ def parse_key_declaration(declaration: str) -> Key:
 
     return ForeignKey(
         columns=columns,
-        referenced_table=referenced_table,
-        referenced_columns=referenced_columns,
+        ref_table=ref_table,
+        ref_columns=ref_columns,
         on_delete=ReferentialAction(actions["delete"]),
         on_update=ReferentialAction(actions["update"]),
     )

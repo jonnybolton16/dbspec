@@ -114,8 +114,8 @@ def test_keys_read_only_snapshot(key_type: type[Key], collection: str) -> None:
     if key_type is ForeignKey:
         key = key_type(
             columns=(identity_column.name,),
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=(identity_column.name,),
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=(identity_column.name,),
         )
     else:
         key = key_type(columns=(identity_column.name,))
@@ -239,9 +239,7 @@ def test_invalid_key_missing_column(key_type: type[Key]) -> None:
     columns = ("missing1", "missing2")
     if key_type is ForeignKey:
         key = key_type(
-            columns=columns,
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=columns,
+            columns=columns, ref_table=VALID_SCHEMA_TABLE, ref_columns=columns
         )
     else:
         key = key_type(columns=columns)
@@ -338,8 +336,8 @@ def test_valid_foreign_key_set_default(
     column_names = tuple(column.name for column in columns)
     key = ForeignKey(
         columns=column_names,
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=column_names,
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=column_names,
         on_delete=on_delete,
         on_update=on_update,
     )
@@ -371,8 +369,8 @@ def test_invalid_foreign_key_set_default(
     column_names = tuple(column.name for column in columns)
     key = ForeignKey(
         columns=column_names,
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=column_names,
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=column_names,
         on_delete=on_delete,
         on_update=on_update,
     )
@@ -396,8 +394,8 @@ def test_valid_foreign_key_set_null(
     table.add_column(nullable_column)
     key = ForeignKey(
         columns=(nullable_column.name,),
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=(nullable_column.name,),
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=(nullable_column.name,),
         on_delete=on_delete,
         on_update=on_update,
     )
@@ -429,8 +427,8 @@ def test_invalid_foreign_key_set_null(
     column_names = tuple(column.name for column in columns)
     key = ForeignKey(
         columns=column_names,
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=column_names,
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=column_names,
         on_delete=on_delete,
         on_update=on_update,
     )
@@ -463,8 +461,8 @@ def test_valid_foreign_key_unrestricted_action(
     column_names = tuple(column.name for column in columns)
     key = ForeignKey(
         columns=column_names,
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=column_names,
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=column_names,
         on_delete=action,
         on_update=action,
     )
