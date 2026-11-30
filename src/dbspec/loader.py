@@ -200,4 +200,10 @@ def load_database(
     if errors:
         raise DBSpecLoadError(errors)
 
+    # carry out post-build db-level validation
+    try:
+        database.validate()
+    except DBSpecModelError as e:
+        raise DBSpecLoadError(*e.args) from e
+
     return database
