@@ -7,6 +7,7 @@ including tables, columns, and keys.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -104,8 +105,8 @@ class UniqueKey(Key):
 class ForeignKey(Key):
     """A table foreign key definition."""
 
-    referenced_table: TableName
-    referenced_columns: tuple[str, ...]
+    ref_table: TableName
+    ref_columns: tuple[str, ...]
     on_delete: ReferentialAction = ReferentialAction.NO_ACTION
     on_update: ReferentialAction = ReferentialAction.NO_ACTION
 
@@ -122,7 +123,7 @@ class ForeignKey(Key):
         """
         super().__post_init__()
 
-        if len(self.columns) != len(self.referenced_columns):
+        if len(self.columns) != len(self.ref_columns):
             msg = (
                 f"{type(self).__name__} must have the same "
                 "number of local and referenced columns"
@@ -131,7 +132,7 @@ class ForeignKey(Key):
 
         if dupes := ", ".join(
             repr(col)
-            for col, count in Counter(self.referenced_columns).items()
+            for col, count in Counter(self.ref_columns).items()
             if count > 1
         ):
             msg = (
@@ -139,6 +140,11 @@ class ForeignKey(Key):
                 f"duplicate referenced columns: {dupes}"
             )
             raise DBSpecModelError(msg)
+
+    @property
+    def column_pairs(self) -> Iterator[tuple[str, str]]:
+        """Yield corresponding local and referenced columns."""
+        return zip(self.columns, self.ref_columns, strict=True)
 
 
 @dataclass(frozen=True)
@@ -262,6 +268,12 @@ class Table(DBSpecFileModel):
 
             self.foreign_keys.append(key)
 
+    def has_primary_or_unique_key(self, columns: tuple[str, ...]) -> bool:
+        """Check if the given columns form a primary or unique key."""
+        if self.primary_key and self.primary_key.columns == columns:
+            return True
+        return any(uq.columns == columns for uq in self.unique_keys)
+
 
 @dataclass(frozen=True)
 class Database:
@@ -281,3 +293,67 @@ class Database:
             raise DBSpecModelError(msg)
 
         self.tables[table.identifier] = table
+
+    def validate(self) -> None:
+        """Validate the database.
+
+        Raises:
+          DBSpecModelError: If any validation checks fail:
+           - Foreign keys:
+
+            - Referenced tables and columns must exist
+            - Referenced columns must form a primary or unique key
+            - Column data types either side of the reference must match
+        """
+        errors: list[DBSpecModelError] = []
+
+        # validate foreign-key references
+        for table in self.tables.values():
+            for fk in table.foreign_keys:
+                # referenced table exists
+                ref_table = self.tables.get(fk.ref_table)
+                if ref_table is None:
+                    msg = (
+                        f"Foreign key referenced table {str(fk.ref_table)!r} "
+                        "does not exist in the database"
+                    )
+                    errors.append(DBSpecModelError(msg))
+                    continue  # table existence required for further checks
+
+                # referenced columns exist
+                if missing := ", ".join(
+                    repr(col)
+                    for col in fk.ref_columns
+                    if col not in ref_table.columns
+                ):
+                    msg = (
+                        f"Foreign key referenced column(s) {missing} do not "
+                        f"exist in its referenced table {str(ref_table)!r}"
+                    )
+                    errors.append(DBSpecModelError(msg))
+                    continue  # column existence required for further checks
+
+                # referenced columns form a primary key/unique
+                if not ref_table.has_primary_or_unique_key(fk.ref_columns):
+                    col_names = ", ".join(map(repr, fk.ref_columns))
+                    msg = (
+                        f"Foreign key referenced column(s) {col_names} "
+                        "do not form a primary key or unique constraint "
+                        f"in its referenced table {str(ref_table)!r}"
+                    )
+                    errors.append(DBSpecModelError(msg))
+
+                # column data types match
+                for col_name, ref_col_name in fk.column_pairs:
+                    col = table.columns[col_name]
+                    ref_col = ref_table.columns[ref_col_name]
+                    if col.datatype != ref_col.datatype:
+                        msg = (
+                            f"Foreign key column {str(col)!r} and referenced "
+                            f"column {str(ref_col)!r} have mismatched data "
+                            f"types: {col.datatype!r} / {ref_col.datatype!r}"
+                        )
+                        errors.append(DBSpecModelError(msg))
+
+        if errors:
+            raise DBSpecModelError(errors)

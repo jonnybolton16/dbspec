@@ -192,4 +192,10 @@ def load_database(path: str | Path, symlink_policy: SymlinkPolicy) -> Database:
     if errors:
         raise DBSpecLoadError(errors)
 
+    # carry out post-build db-level validation
+    try:
+        database.validate()
+    except DBSpecModelError as e:
+        raise DBSpecLoadError(e) from e
+
     return database
