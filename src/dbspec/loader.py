@@ -4,6 +4,7 @@ Utilities for loading DBSpec files. Files are discovered and read by the
 loader, with their content passed to the parser.
 """
 
+from collections import Counter
 from enum import StrEnum
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from dbspec.errors import (
     DBSpecError,
     DBSpecFileError,
     DBSpecLoadError,
+    DBSpecModelError,
 )
 from dbspec.models import Database, DBSpecFileModel, Table
 from dbspec.parser import parse_dbspec_file
@@ -149,18 +151,28 @@ def load_database(path: str | Path, symlink_policy: SymlinkPolicy) -> Database:
         msg = f"Path is not a file or directory: {_quote(path)}"
         raise DBSpecLoadError(msg)
 
-    # TODO: db-level validation:
-    #  no duplicate tables
-    #  foreign-key reference targets exist and form primary key/unique
-    #  foreign-keys have matching column data types
-    #  others?
-
-    # raise errors before building the database
+    # raise file-level errors before carrying out db-level validation
     if errors:
         raise DBSpecLoadError(errors)
     if not models:
         msg = "No .dbspec files found"
         raise DBSpecLoadError(msg)
+
+    # pre-build db-level validation:
+    #  no duplicate tables
+    for table_name, count in Counter(
+        model.identifier for model in models if isinstance(model, Table)
+    ).items():
+        if count > 1:
+            errors.append(
+                DBSpecModelError(
+                    f"Duplicate table definition for {str(table_name)!r}"
+                )
+            )
+
+    # raise pre-build validation errors before building the database
+    if errors:
+        raise DBSpecLoadError(errors)
 
     # build database
     database = Database()
