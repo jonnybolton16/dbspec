@@ -178,11 +178,18 @@ def load_database(path: str | Path, symlink_policy: SymlinkPolicy) -> Database:
     database = Database()
     for model in models:
         if isinstance(model, Table):
-            database.add_table(model)
+            try:
+                database.add_table(model)
+            except DBSpecModelError as e:
+                errors.append(e)
         else:
             msg = (
                 f"Database loading not implemented for {type(model).__name__}"
             )
             raise NotImplementedError(msg)
+
+    # raise errors collected during database build
+    if errors:
+        raise DBSpecLoadError(errors)
 
     return database
