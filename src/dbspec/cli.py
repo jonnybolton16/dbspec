@@ -4,10 +4,23 @@ from argparse import ArgumentParser
 from sys import stderr
 
 
-def _build_parser() -> ArgumentParser:
+def _build_parser() -> tuple[ArgumentParser, dict[str, ArgumentParser]]:
     """Build the argument parser for the DBSpec CLI."""
     # root parser; this should be parsed / help-printed
-    return ArgumentParser(description=__doc__)
+    root_parser = ArgumentParser(description=__doc__)
+
+    # command subparsers
+    commands = root_parser.add_subparsers(dest="command")
+    command_parsers = {
+        cmd: commands.add_parser(cmd, help=help_text)
+        for cmd, help_text in (
+            ("check", "parse and validate DBSpec files"),
+            ("diff", "compare DBSpec files to current SQL schema"),
+            ("apply", "apply DBSpec file changes to SQL"),
+        )
+    }
+
+    return root_parser, command_parsers
 
 
 def _error(message: str) -> int:
@@ -18,9 +31,15 @@ def _error(message: str) -> int:
 
 def main() -> int:
     """Run the DBSpec CLI."""
-    root_parser = _build_parser()
+    root_parser, command_parsers = _build_parser()
     args = root_parser.parse_args()
 
-    root_parser.print_help(file=stderr)
+    # error and show root help if no command provided
+    # argparse error convention: print to stderr and return error code 2
+    if args.command is None:
+        root_parser.print_help(file=stderr)
+        return 2
+
+    command_parsers[args.command].print_help(file=stderr)
 
     return _error(f"DBSpec CLI in development: {args.__dict__}")
