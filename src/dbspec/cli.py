@@ -3,7 +3,8 @@
 from argparse import ArgumentParser
 from sys import stderr
 
-from dbspec.loader import SymlinkPolicy
+from dbspec.errors import DBSpecLoadError
+from dbspec.loader import SymlinkPolicy, load_database
 
 
 def _build_parser() -> tuple[ArgumentParser, dict[str, ArgumentParser]]:
@@ -75,5 +76,12 @@ def main() -> int:
     # handle not-yet-implemented commands
     if args.command in ("diff", "apply"):
         return _error(f"dbspec {args.command}: not yet implemented")
+
+    if args.command == "check":
+        try:
+            load_database(args.path, args.symlink_policy)
+        except DBSpecLoadError as e:
+            return _error(e)
+        return 0
 
     return _error(f"dbspec: unhandled command {args.command!r}")
