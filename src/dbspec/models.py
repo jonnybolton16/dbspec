@@ -10,6 +10,15 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from dbspec.errors import DBSpecModelError
+from dbspec.identifiers import is_identifier
+
+
+def _strip_string_attrs(obj: object, *attrs: str) -> None:
+    """Strip whitespace from the specified string attributes."""
+    for attr_name in attrs:
+        value = getattr(obj, attr_name)
+        if value is not None:
+            object.__setattr__(obj, attr_name, value.strip())
 
 
 @dataclass(frozen=True)
@@ -38,6 +47,37 @@ class Column:
     nullable: bool
     identity: Identity | None = None
     default: str | None = None
+
+    def __post_init__(self) -> None:
+        """Validate the column's attributes.
+
+        Check that:
+          - the name is a valid identifier
+          - the datatype is not empty
+          - identity columns are not nullable and have no default value
+          - the default value, if specified, is not empty
+        """
+        _strip_string_attrs(self, "name", "datatype", "default")
+
+        if not is_identifier(self.name):
+            msg = f"Column name {self.name!r} is not a valid identifier"
+            raise DBSpecModelError(msg)
+
+        if not self.datatype:
+            msg = "Column datatype cannot be empty"
+            raise DBSpecModelError(msg)
+
+        if self.identity is not None:
+            if self.nullable:
+                msg = "Identity column cannot be nullable"
+                raise DBSpecModelError(msg)
+            if self.default is not None:
+                msg = "Identity column cannot have a default value"
+                raise DBSpecModelError(msg)
+
+        if self.default is not None and not self.default:
+            msg = "Column default value cannot be empty"
+            raise DBSpecModelError(msg)
 
 
 @dataclass(frozen=True)
