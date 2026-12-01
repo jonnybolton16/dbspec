@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from dbspec.errors import DBSpecModelError
+
 
 @dataclass(frozen=True)
 class Identity:
@@ -19,6 +21,12 @@ class Identity:
 
     seed: int = 1
     increment: int = 1
+
+    def __post_init__(self) -> None:
+        """Validate the identity's increment."""
+        if self.increment == 0:
+            msg = "Identity increment cannot be zero"
+            raise DBSpecModelError(msg)
 
 
 @dataclass(frozen=True)

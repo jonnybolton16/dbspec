@@ -2,7 +2,7 @@
 
 import pytest
 
-from dbspec.errors import DBSpecParseError
+from dbspec.errors import DBSpecModelError, DBSpecParseError
 from dbspec.models import Column, Identity
 from dbspec.parser import parse_column_declaration
 from tests.utils import (
@@ -43,9 +43,13 @@ MSG_MISSING_DEFAULT = "Missing DEFAULT expression"
 # -------------------------
 # Rejection helper function
 # -------------------------
-def reject(declaration: str, message: str) -> None:
+def reject(
+    declaration: str,
+    message: str,
+    error_type: type[Exception] = DBSpecParseError,
+) -> None:
     """Reject a column declaration with the expected error message."""
-    with pytest.raises(DBSpecParseError, match=message):
+    with pytest.raises(error_type, match=message):
         parse_column_declaration(declaration)
 
 
@@ -290,6 +294,7 @@ def test_invalid_default() -> None:
     (("(3, -2)", (3, -2)), "negative-increment"),
     (("(+5, 10)", (5, 10)), "explicit-positive-seed"),
     (("(5, +10)", (5, 10)), "explicit-positive-increment"),
+    (("(0, 1)", (0, 1)), "zero-seed"),
 )
 def test_valid_identity_spec(spec: str, expected: tuple) -> None:
     """Parse the identity clause."""
@@ -340,6 +345,15 @@ def test_valid_identity_case(keyword: str) -> None:
 def test_invalid_identity(spec: str) -> None:
     """Reject an invalid identity specification."""
     reject(f"{SIMPLE_NAME_TYPE} IDENTITY{spec}", MSG_IDENTITY_SPEC)
+
+
+def test_invalid_identity_zero_increment() -> None:
+    """Reject an identity specification with a zero increment."""
+    reject(
+        f"{SIMPLE_NAME_TYPE} IDENTITY(1, 0)",
+        "Identity increment cannot be zero",
+        DBSpecModelError,
+    )
 
 
 # --------------------------------------------
