@@ -1,5 +1,7 @@
 """DBSpec table model tests."""
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from dbspec.errors import DBSpecModelError
@@ -50,6 +52,94 @@ MSG_FK_SET_DEFAULT = (
 MSG_FK_SET_NULL = (
     "ForeignKey can only use SET NULL when each of its columns is nullable"
 )
+
+
+# ---------------------
+# Read-only collections
+# ---------------------
+def test_columns_read_only_live_view() -> None:
+    """Expose columns as a read-only live view."""
+    table = Table(identifier=VALID_SCHEMA_TABLE)
+
+    columns = table.columns
+    assert columns == {}
+
+    # block adding to the view directly
+    # check the columns are unchanged
+    with pytest.raises(TypeError):
+        columns[identity_column.name] = identity_column
+    assert table.columns == {}
+
+    # block setting the columns directly
+    # check the columns are unchanged
+    with pytest.raises(FrozenInstanceError):
+        table.columns = {identity_column.name: identity_column}
+    assert table.columns == {}
+
+    # allow adding via the table's method
+    # check the live view is updated
+    table.add_column(identity_column)
+    assert columns == {identity_column.name: identity_column}
+
+
+def test_primary_key_read_only() -> None:
+    """Block direct updates to the primary key."""
+    table = Table(identifier=VALID_SCHEMA_TABLE)
+    table.add_column(identity_column)
+    key = PrimaryKey(columns=(identity_column.name,))
+
+    primary_key = table.primary_key
+    assert primary_key is None
+
+    # block setting the primary key directly
+    # check the primary key is unchanged
+    with pytest.raises(FrozenInstanceError):
+        table.primary_key = key
+    assert table.primary_key is None
+
+    # allow adding via the table's method
+    table.add_key(key)
+    assert table.primary_key == key
+
+
+@parametrize_cases(
+    ("key_type", "collection"),
+    ((UniqueKey, "unique_keys"), "uq"),
+    ((ForeignKey, "foreign_keys"), "fk"),
+)
+def test_keys_read_only_snapshot(key_type: type[Key], collection: str) -> None:
+    """Expose keys as a read-only snapshot."""
+    table = Table(identifier=VALID_SCHEMA_TABLE)
+    table.add_column(identity_column)
+    if key_type is ForeignKey:
+        key = key_type(
+            columns=(identity_column.name,),
+            referenced_table=VALID_SCHEMA_TABLE,
+            referenced_columns=(identity_column.name,),
+        )
+    else:
+        key = key_type(columns=(identity_column.name,))
+
+    keys = getattr(table, collection)
+    assert keys == ()
+
+    # allow adding to the snapshot directly
+    # check the keys are unchanged
+    modified_keys = keys + (key,)  # noqa: RUF005
+    assert modified_keys == (key,)
+    assert getattr(table, collection) == ()
+
+    # block setting the keys directly
+    # check the keys are unchanged
+    with pytest.raises(FrozenInstanceError):
+        setattr(table, collection, (key,))
+    assert getattr(table, collection) == ()
+
+    # allow adding via the table's method,
+    # check the snapshot is unchanged
+    table.add_key(key)
+    assert keys == ()
+    assert getattr(table, collection) == (key,)
 
 
 # ---------------------
@@ -215,7 +305,7 @@ def test_valid_multiple_unique_keys() -> None:
     columns = (identity_column, nullable_column)
     for column in columns:
         table.add_column(column)
-    keys = [UniqueKey(columns=(column.name,)) for column in columns]
+    keys = tuple(UniqueKey(columns=(column.name,)) for column in columns)
     for key in keys:
         table.add_key(key)
 
@@ -255,7 +345,7 @@ def test_valid_foreign_key_set_default(
     )
     table.add_key(key)
 
-    assert table.foreign_keys == [key]
+    assert table.foreign_keys == (key,)
 
 
 @parametrize_cases(
@@ -290,7 +380,7 @@ def test_invalid_foreign_key_set_default(
     with pytest.raises(DBSpecModelError, match=MSG_FK_SET_DEFAULT):
         table.add_key(key)
 
-    assert table.foreign_keys == []
+    assert table.foreign_keys == ()
 
 
 @parametrize_cases(
@@ -313,7 +403,7 @@ def test_valid_foreign_key_set_null(
     )
     table.add_key(key)
 
-    assert table.foreign_keys == [key]
+    assert table.foreign_keys == (key,)
 
 
 @parametrize_cases(
@@ -348,7 +438,7 @@ def test_invalid_foreign_key_set_null(
     with pytest.raises(DBSpecModelError, match=MSG_FK_SET_NULL):
         table.add_key(key)
 
-    assert table.foreign_keys == []
+    assert table.foreign_keys == ()
 
 
 @parametrize_cases(
@@ -381,4 +471,4 @@ def test_valid_foreign_key_unrestricted_action(
     )
     table.add_key(key)
 
-    assert table.foreign_keys == [key]
+    assert table.foreign_keys == (key,)
