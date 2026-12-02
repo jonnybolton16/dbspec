@@ -55,6 +55,9 @@ force-sort-within-sections = true
   "INP001", # tests is not a package
   "S101",   # assertions, used by pytest
 ]
+"tests/models/key_model_test.py" = [
+  "PT012", # allow `if key_type is ForeignKey` inside `pytest.raises` block
+  ]
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 72

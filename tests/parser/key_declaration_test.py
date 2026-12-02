@@ -2,20 +2,17 @@
 
 import pytest
 
-from dbspec.errors import DBSpecParseError
+from dbspec.errors import DBSpecModelError, DBSpecParseError
 from dbspec.models import ForeignKey, PrimaryKey, ReferentialAction, UniqueKey
 from dbspec.parser import parse_key_declaration
 from tests.utils import (
     EMPTY_DECLARATIONS,
     INVALID_IDENTIFIERS,
     INVALID_SCHEMA_TABLE_FORMATS,
+    VALID_IDENTIFIER_TUPLE,
     VALID_IDENTIFIERS,
     WHITESPACE_SEPARATORS,
     parametrize_cases,
-)
-
-VALID_IDENTIFIER_TUPLE = tuple(
-    identifier for identifier, _ in VALID_IDENTIFIERS
 )
 
 # ---------------------
@@ -32,11 +29,18 @@ MSG_KEY_NOT_AT_START = (
 MSG_PK_COLUMN_LIST = "Invalid PRIMARY KEY <column_list>"
 MSG_UQ_COLUMN_LIST = "Invalid UNIQUE <column_list>"
 MSG_FK_COLUMN_LIST = "Invalid FOREIGN KEY <column_list>"
+MSG_PK_COLUMNS_DUPLICATE = "PrimaryKey contains duplicate columns"
+MSG_UQ_COLUMNS_DUPLICATE = "UniqueKey contains duplicate columns"
+MSG_FK_COLUMNS_DUPLICATE = "ForeignKey contains duplicate columns"
 MSG_REF_COUNT = (
     "Foreign key declaration must contain exactly one REFERENCES keyword"
 )
 MSG_REF_TARGET = "Invalid REFERENCES target"
 MSG_REF_COLUMN_LIST = "Invalid REFERENCES <column_list>"
+MSG_REF_COLUMNS_DUPLICATE = "ForeignKey contains duplicate referenced columns"
+MSG_FK_COLUMN_COUNT = (
+    "ForeignKey must have the same number of local and referenced columns"
+)
 MSG_FK_MULTIPLE_TRIGGERS = (
     r"Foreign key declaration cannot contain "
     "multiple ON (DELETE|UPDATE) clauses"
@@ -47,9 +51,13 @@ MSG_FK_ACTION = r"Invalid ON (DELETE|UPDATE) action"
 # -------------------------
 # Rejection helper function
 # -------------------------
-def reject(declaration: str, message: str) -> None:
+def reject(
+    declaration: str,
+    message: str,
+    error_type: type[Exception] = DBSpecParseError,
+) -> None:
     """Reject a key declaration with the expected error message."""
-    with pytest.raises(DBSpecParseError, match=message):
+    with pytest.raises(error_type, match=message):
         parse_key_declaration(declaration)
 
 
@@ -255,6 +263,11 @@ def test_invalid_pk_malformed(column_list: str) -> None:
     reject(f"PRIMARY KEY {column_list}", MSG_PK_COLUMN_LIST)
 
 
+def test_invalid_pk_duplicate_columns() -> None:
+    """Reject a primary key with duplicate columns."""
+    reject("PRIMARY KEY (id, id)", MSG_PK_COLUMNS_DUPLICATE, DBSpecModelError)
+
+
 # -----------
 # Unique keys
 # -----------
@@ -299,6 +312,11 @@ def test_valid_uq_multi() -> None:
 def test_invalid_uq_malformed() -> None:
     """Reject a unique key with a malformed column list."""
     reject("UNIQUE ,code", MSG_UQ_COLUMN_LIST)
+
+
+def test_invalid_uq_duplicate_columns() -> None:
+    """Reject a unique key with duplicate columns."""
+    reject("UNIQUE (id, id)", MSG_UQ_COLUMNS_DUPLICATE, DBSpecModelError)
 
 
 # ------------
@@ -399,6 +417,15 @@ def test_invalid_fk_malformed(column_list: str) -> None:
     reject(
         f"FOREIGN KEY {column_list}REFERENCES dbo.users(id)",
         MSG_FK_COLUMN_LIST,
+    )
+
+
+def test_invalid_fk_duplicate_columns() -> None:
+    """Reject a foreign key with duplicate columns."""
+    reject(
+        "FOREIGN KEY (id, id) REFERENCES dbo.users (a, b)",
+        MSG_FK_COLUMNS_DUPLICATE,
+        DBSpecModelError,
     )
 
 
@@ -505,6 +532,29 @@ def test_invalid_fk_references_malformed(column_list: str) -> None:
     reject(
         f"FOREIGN KEY id REFERENCES dbo.users{column_list}",
         MSG_REF_COLUMN_LIST,
+    )
+
+
+def test_invalid_fk_references_duplicate() -> None:
+    """Reject a foreign key with duplicate REFERENCES columns."""
+    reject(
+        "FOREIGN KEY (id, other) REFERENCES dbo.users (id, id)",
+        MSG_REF_COLUMNS_DUPLICATE,
+        DBSpecModelError,
+    )
+
+
+@parametrize_cases(
+    ("columns", "ref_columns"),
+    (("(id, other)", "(id)"), "more-local"),
+    (("(id)", "(id, other)"), "more-referenced"),
+)
+def test_invalid_fk_column_counts(columns: str, ref_columns: str) -> None:
+    """Reject a foreign key with mismatched column counts."""
+    reject(
+        f"FOREIGN KEY {columns} REFERENCES dbo.users {ref_columns}",
+        MSG_FK_COLUMN_COUNT,
+        DBSpecModelError,
     )
 
 

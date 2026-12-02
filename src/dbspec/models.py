@@ -6,6 +6,7 @@ including tables, columns, and keys.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -89,6 +90,39 @@ class Key:
 
     columns: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        """Validate the key's columns.
+
+        Check that:
+          - there is at least one column
+          - all column names are valid identifiers
+          - there are no duplicate columns
+
+        Column existence is checked at table level.
+        """
+        object.__setattr__(
+            self, "columns", tuple(col.strip() for col in self.columns)
+        )
+        key_type = type(self).__name__
+
+        if not self.columns:
+            msg = f"{key_type} must have at least one column"
+            raise DBSpecModelError(msg)
+
+        if invalid := ", ".join(
+            repr(col) for col in self.columns if not is_identifier(col)
+        ):
+            msg = f"{key_type} contains invalid column names: {invalid}"
+            raise DBSpecModelError(msg)
+
+        if dupes := ", ".join(
+            repr(col)
+            for col, count in Counter(self.columns).items()
+            if count > 1
+        ):
+            msg = f"{key_type} contains duplicate columns: {dupes}"
+            raise DBSpecModelError(msg)
+
 
 @dataclass(frozen=True)
 class PrimaryKey(Key):
@@ -120,6 +154,53 @@ class ForeignKey(Key):
     referenced_columns: tuple[str, ...]
     on_delete: ReferentialAction = ReferentialAction.NO_ACTION
     on_update: ReferentialAction = ReferentialAction.NO_ACTION
+
+    def __post_init__(self) -> None:
+        """Validate the foreign key's columns.
+
+        Check that:
+          - there is at least one local column (via the base Key class)
+          - the column counts on either side of the reference match
+          - all column names are valid identifiers
+          - neither side contains duplicate columns
+
+        Existence and validity of reference targets and referential
+        actions are checked at table/database level.
+        """
+        super().__post_init__()
+
+        object.__setattr__(
+            self,
+            "referenced_columns",
+            tuple(col.strip() for col in self.referenced_columns),
+        )
+        key_type = type(self).__name__
+
+        if len(self.columns) != len(self.referenced_columns):
+            msg = (
+                f"{key_type} must have the same number "
+                "of local and referenced columns"
+            )
+            raise DBSpecModelError(msg)
+
+        if invalid := ", ".join(
+            repr(col)
+            for col in self.referenced_columns
+            if not is_identifier(col)
+        ):
+            msg = (
+                f"{key_type} contains invalid "
+                f"referenced column names: {invalid}"
+            )
+            raise DBSpecModelError(msg)
+
+        if dupes := ", ".join(
+            repr(col)
+            for col, count in Counter(self.referenced_columns).items()
+            if count > 1
+        ):
+            msg = f"{key_type} contains duplicate referenced columns: {dupes}"
+            raise DBSpecModelError(msg)
 
 
 @dataclass(frozen=True)
