@@ -9,13 +9,10 @@ from tests.utils import (
     EMPTY_DECLARATIONS,
     INVALID_IDENTIFIERS,
     INVALID_SCHEMA_TABLE_FORMATS,
+    VALID_IDENTIFIER_TUPLE,
     VALID_IDENTIFIERS,
     WHITESPACE_SEPARATORS,
     parametrize_cases,
-)
-
-VALID_IDENTIFIER_TUPLE = tuple(
-    identifier for identifier, _ in VALID_IDENTIFIERS
 )
 
 # ---------------------
