@@ -229,6 +229,10 @@ class TableName:
             msg = f"Name {self.name!r} is not a valid identifier"
             raise DBSpecModelError(msg)
 
+    def __str__(self) -> str:
+        """Format the fully-qualified table name."""
+        return f"{self.schema}.{self.name}"
+
 
 @dataclass(frozen=True)
 class Table:
@@ -242,6 +246,13 @@ class Table:
     primary_key: PrimaryKey | None = None
     unique_keys: list[UniqueKey] = field(default_factory=list)
     foreign_keys: list[ForeignKey] = field(default_factory=list)
+
+    def __str__(self) -> str:
+        """Format the table using its fully-qualified identifier.
+
+        Delegate to the identifier's __str__ method.
+        """
+        return str(self.identifier)
 
     def add_column(self, column: Column) -> None:
         """Add a column to the table.
@@ -342,6 +353,22 @@ class Table:
 
 @dataclass(frozen=True)
 class Database:
-    """A SQL database definition."""
+    """A SQL database definition.
+
+    Add tables using the `add_table` method.
+    """
 
     tables: dict[TableName, Table] = field(default_factory=dict)
+
+    def add_table(self, table: Table) -> None:
+        """Add a table to the database.
+
+        Raises:
+          DBSpecModelError: If the database already has a table with the
+           same identifier.
+        """
+        if table.identifier in self.tables:
+            msg = f"Database already has a table named {str(table)!r}"
+            raise DBSpecModelError(msg)
+
+        self.tables[table.identifier] = table

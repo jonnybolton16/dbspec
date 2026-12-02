@@ -13,7 +13,12 @@ from dbspec.models import (
     Table,
     UniqueKey,
 )
-from tests.utils import VALID_SCHEMA_TABLE, escaped_repr, parametrize_cases
+from tests.utils import (
+    VALID_SCHEMA_TABLE,
+    VALID_SCHEMA_TABLE_FORMAT,
+    escaped_repr,
+    parametrize_cases,
+)
 
 identity_column = Column(
     name="id", datatype="INT", nullable=False, identity=Identity()
@@ -45,6 +50,16 @@ MSG_FK_SET_DEFAULT = (
 MSG_FK_SET_NULL = (
     "ForeignKey can only use SET NULL when each of its columns is nullable"
 )
+
+
+# ---------------------
+# String representation
+# ---------------------
+def test_table_string() -> None:
+    """Format a table using its fully-qualified identifier."""
+    table = Table(identifier=VALID_SCHEMA_TABLE)
+
+    assert str(table) == VALID_SCHEMA_TABLE_FORMAT
 
 
 # --------------
