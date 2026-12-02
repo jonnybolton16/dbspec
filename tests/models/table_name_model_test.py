@@ -10,6 +10,8 @@ from tests.utils import (
     SCHEMA,
     TABLE_NAME,
     VALID_IDENTIFIERS,
+    VALID_SCHEMA_TABLE,
+    VALID_SCHEMA_TABLE_FORMAT,
     escaped_repr,
     parametrize_cases,
 )
@@ -68,3 +70,11 @@ def test_invalid_name(name: str) -> None:
         match=MSG_NAME_INVALID.format(name=escaped_repr(name.strip())),
     ):
         TableName(schema=SCHEMA, name=name)
+
+
+# ---------------------
+# String representation
+# ---------------------
+def test_table_name_string() -> None:
+    """Format a fully-qualified table name."""
+    assert str(VALID_SCHEMA_TABLE) == VALID_SCHEMA_TABLE_FORMAT
