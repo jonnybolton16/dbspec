@@ -1,5 +1,7 @@
 """DBSpec database model tests."""
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from dbspec.errors import DBSpecModelError
@@ -10,6 +12,35 @@ from tests.utils import SCHEMA, TABLE_NAME, VALID_SCHEMA_TABLE, escaped_repr
 # Error messages
 # --------------
 MSG_TABLE_DUPLICATE = "Database already has a table named {table}"
+
+
+# ---------------------
+# Read-only collections
+# ---------------------
+def test_tables_read_only_live_view() -> None:
+    """Expose tables as a read-only live view."""
+    db = Database()
+    table = Table(identifier=VALID_SCHEMA_TABLE)
+
+    tables = db.tables
+    assert tables == {}
+
+    # block adding to the view directly
+    # check the tables are unchanged
+    with pytest.raises(TypeError):
+        tables[table.identifier] = table
+    assert db.tables == {}
+
+    # block setting the tables directly
+    # check the tables are unchanged
+    with pytest.raises(FrozenInstanceError):
+        db.tables = {table.identifier: table}
+    assert db.tables == {}
+
+    # allow adding via the database's method
+    # check the live view is updated
+    db.add_table(table)
+    assert tables == {table.identifier: table}
 
 
 # -------------
