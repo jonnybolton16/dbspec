@@ -1,7 +1,7 @@
 """DBSpec database schema model objects.
 
-Defines the native Python objects used to represent SQL database schema
-objects, including tables, columns and keys.
+Defines Python objects for representing SQL database schema elements,
+including tables, columns, and keys.
 """
 
 from __future__ import annotations
@@ -32,18 +32,6 @@ class Column:
     default: str | None = None
 
 
-class ReferentialAction(StrEnum):
-    """A foreign key referential action definition.
-
-    For foreign keys with `ON DELETE`/`ON UPDATE` actions.
-    """
-
-    CASCADE = "CASCADE"
-    NO_ACTION = "NO ACTION"
-    SET_DEFAULT = "SET DEFAULT"
-    SET_NULL = "SET NULL"
-
-
 @dataclass(frozen=True)
 class Key:
     """A base table key definition.
@@ -62,6 +50,18 @@ class PrimaryKey(Key):
 @dataclass(frozen=True)
 class UniqueKey(Key):
     """A table unique key definition."""
+
+
+class ReferentialAction(StrEnum):
+    """A foreign key referential action definition.
+
+    For foreign keys with `ON DELETE`/`ON UPDATE` actions.
+    """
+
+    CASCADE = "CASCADE"
+    NO_ACTION = "NO ACTION"
+    SET_DEFAULT = "SET DEFAULT"
+    SET_NULL = "SET NULL"
 
 
 @dataclass(frozen=True)
