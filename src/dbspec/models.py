@@ -213,6 +213,18 @@ class TableName:
     schema: str
     name: str
 
+    def __post_init__(self) -> None:
+        """Validate the schema and name identifiers."""
+        _strip_string_attrs(self, "schema", "name")
+
+        if not is_identifier(self.schema):
+            msg = f"Schema {self.schema!r} is not a valid identifier"
+            raise DBSpecModelError(msg)
+
+        if not is_identifier(self.name):
+            msg = f"Name {self.name!r} is not a valid identifier"
+            raise DBSpecModelError(msg)
+
 
 @dataclass(frozen=True)
 class Table:
