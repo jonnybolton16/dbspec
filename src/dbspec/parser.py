@@ -12,6 +12,7 @@ from dbspec.models import (
     Identity,
     Key,
     PrimaryKey,
+    ReferentialAction,
     Table,
     TableName,
     UniqueKey,
@@ -72,7 +73,7 @@ def _extract_fullmatch_groups(
     return match.groups()
 
 
-def _parse_csv_identifier_list(value: str, name: str) -> list[str]:
+def _parse_csv_identifier_list(value: str, name: str) -> tuple[str, ...]:
     """Parse a comma-separated list of identifiers.
 
     Args:
@@ -80,7 +81,7 @@ def _parse_csv_identifier_list(value: str, name: str) -> list[str]:
       name: The name of the list being parsed, used in error messages.
 
     Returns:
-      A list of individual identifiers extracted from the input value.
+      A tuple of individual identifiers extracted from the input value.
 
     Raises:
       DBSpecParseError: If the provided value is not a valid comma-
@@ -95,7 +96,9 @@ def _parse_csv_identifier_list(value: str, name: str) -> list[str]:
     )
     identifier_list = groups[0] or groups[1]
 
-    return re.findall(VALID_IDENTIFIER, identifier_list, flags=re.IGNORECASE)
+    return tuple(
+        re.findall(VALID_IDENTIFIER, identifier_list, flags=re.IGNORECASE)
+    )
 
 
 def parse_column_declaration(declaration: str) -> Column:  # noqa: C901
@@ -413,8 +416,8 @@ def parse_key_declaration(declaration: str) -> Key:  # noqa: C901
         columns=columns,
         referenced_table=referenced_table,
         referenced_columns=referenced_columns,
-        on_delete=actions["delete"],
-        on_update=actions["update"],
+        on_delete=ReferentialAction(actions["delete"]),
+        on_update=ReferentialAction(actions["update"]),
     )
 
 
