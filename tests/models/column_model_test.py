@@ -110,3 +110,13 @@ def test_invalid_default(default: str) -> None:
     """Reject an empty or whitespace-only default value."""
     with pytest.raises(DBSpecModelError, match=MSG_DEFAULT_EMPTY):
         Column(name="id", datatype="INT", nullable=False, default=default)
+
+
+# ---------------------
+# String representation
+# ---------------------
+def test_column_string() -> None:
+    """Format a column using its name."""
+    column = Column(name="id", datatype="INT", nullable=False)
+
+    assert str(column) == "id"

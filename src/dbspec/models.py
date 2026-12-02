@@ -80,6 +80,10 @@ class Column:
             msg = "Column default value cannot be empty"
             raise DBSpecModelError(msg)
 
+    def __str__(self) -> str:
+        """Format the column using its name."""
+        return self.name
+
 
 @dataclass(frozen=True)
 class Key:
@@ -228,13 +232,112 @@ class TableName:
 
 @dataclass(frozen=True)
 class Table:
-    """A database table definition."""
+    """A database table definition.
+
+    Add columns and keys using the `add_column` and `add_key` methods.
+    """
 
     identifier: TableName
     columns: dict[str, Column] = field(default_factory=dict)
     primary_key: PrimaryKey | None = None
     unique_keys: list[UniqueKey] = field(default_factory=list)
     foreign_keys: list[ForeignKey] = field(default_factory=list)
+
+    def add_column(self, column: Column) -> None:
+        """Add a column to the table.
+
+        Raises:
+          DBSpecModelError: If:
+           - the table already has a column with the same name
+           - the column is a second identity column
+        """
+        if column.name in self.columns:
+            msg = f"Table already has a column named {str(column)!r}"
+            raise DBSpecModelError(msg)
+
+        if column.identity and any(
+            col.identity for col in self.columns.values()
+        ):
+            msg = "Table already has an identity column"
+            raise DBSpecModelError(msg)
+
+        self.columns[column.name] = column
+
+    def add_key(self, key: Key) -> None:  # noqa: C901
+        """Add a key to the table.
+
+        Raises:
+          DBSpecModelError: If:
+           - the table has no columns
+           - the key is of an unsupported type
+           - the key's columns do not exist in the table
+           - the key is a second primary key
+           - the key is a primary key whose columns are nullable
+           - the key is a foreign key whose columns are incompatible
+             with its referential actions
+
+           Existence and validity of foreign-key reference targets are
+           checked at database level.
+        """
+        if not self.columns:
+            msg = (
+                "Cannot add a key to a table with "
+                "no columns; add columns first"
+            )
+            raise DBSpecModelError(msg)
+
+        key_type = type(key).__name__
+
+        if not isinstance(key, (PrimaryKey, UniqueKey, ForeignKey)):
+            msg = f"Unsupported key type: {key_type}"
+            raise DBSpecModelError(msg)
+
+        if missing := ", ".join(
+            repr(col) for col in key.columns if col not in self.columns
+        ):
+            msg = f"{key_type} columns {missing} do not exist in the table"
+            raise DBSpecModelError(msg)
+
+        if isinstance(key, PrimaryKey):
+            if self.primary_key is not None:
+                msg = "Table already has a primary key"
+                raise DBSpecModelError(msg)
+
+            if any(self.columns[col].nullable for col in key.columns):
+                msg = f"{key_type} cannot have nullable columns"
+                raise DBSpecModelError(msg)
+
+            object.__setattr__(self, "primary_key", key)
+
+        elif isinstance(key, UniqueKey):
+            self.unique_keys.append(key)
+
+        elif isinstance(key, ForeignKey):
+            if ReferentialAction.SET_DEFAULT in (
+                key.on_delete,
+                key.on_update,
+            ) and not all(
+                self.columns[col].default is not None
+                or self.columns[col].nullable
+                for col in key.columns
+            ):
+                msg = (
+                    f"{key_type} can only use SET DEFAULT when each "
+                    "of its columns has a default or is nullable"
+                )
+                raise DBSpecModelError(msg)
+
+            if ReferentialAction.SET_NULL in (
+                key.on_delete,
+                key.on_update,
+            ) and not all(self.columns[col].nullable for col in key.columns):
+                msg = (
+                    f"{key_type} can only use SET NULL "
+                    "when each of its columns is nullable"
+                )
+                raise DBSpecModelError(msg)
+
+            self.foreign_keys.append(key)
 
 
 @dataclass(frozen=True)
