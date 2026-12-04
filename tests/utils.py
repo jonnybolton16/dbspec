@@ -1,13 +1,21 @@
 """DBSpec test utilities."""
 
+from re import escape
 from typing import Any
 
 import pytest
+
+from dbspec.models import TableName
 
 
 # -------
 # Helpers
 # -------
+def escaped_repr(text: str) -> str:
+    """Return a regex-escaped quoted string."""
+    return escape(repr(text))
+
+
 def parametrize_cases(
     argnames: str | tuple[str, ...], *cases: tuple[Any, str]
 ) -> pytest.MarkDecorator:
@@ -68,6 +76,10 @@ VALID_IDENTIFIERS = [
     ("[café]", "non-ascii-with-brackets"),
     ("[aB '5~@]]#)]", "other-characters-with-brackets"),
 ]
+VALID_IDENTIFIER_TUPLE = tuple(
+    identifier for identifier, _ in VALID_IDENTIFIERS
+)
+VALID_IDENTIFIER = VALID_IDENTIFIER_TUPLE[0]
 INVALID_IDENTIFIERS = [
     ("[]", "empty-with-brackets"),
     ("123abc", "leading-digit-without-brackets"),
@@ -87,6 +99,7 @@ INVALID_IDENTIFIERS = [
 SCHEMA = "dbo"
 TABLE_NAME = "organisations"
 VALID_SCHEMA_TABLE_FORMAT = f"{SCHEMA}.{TABLE_NAME}"
+VALID_SCHEMA_TABLE = TableName(SCHEMA, TABLE_NAME)
 INVALID_SCHEMA_TABLE_FORMATS = [
     (f"{TABLE_NAME}", "single-identifier"),
     (f".{TABLE_NAME}", "missing-schema"),
