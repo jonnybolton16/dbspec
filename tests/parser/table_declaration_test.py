@@ -16,6 +16,20 @@ from tests.utils import (
     parametrize_cases,
 )
 
+# ---------------------
+# Error message regexes
+# ---------------------
+MSG_INVALID = r"""Invalid table declaration: (['"]).*\1"""
+
+
+# -------------------------
+# Rejection helper function
+# -------------------------
+def reject(declaration: str) -> None:
+    """Reject a table declaration."""
+    with pytest.raises(DBSpecParseError, match=MSG_INVALID):
+        parse_table_declaration(declaration)
+
 
 # ---------------------
 # Valid format variants
@@ -57,8 +71,7 @@ def test_valid_format(declaration: str) -> None:
 )
 def test_invalid_format(declaration: str) -> None:
     """Reject an invalid table declaration."""
-    with pytest.raises(DBSpecParseError):
-        parse_table_declaration(declaration)
+    reject(declaration)
 
 
 # -------------------------
@@ -86,7 +99,5 @@ def test_valid_identifier(identifier: str) -> None:
 @parametrize_cases("identifier", *INVALID_IDENTIFIERS)
 def test_invalid_identifier(identifier: str) -> None:
     """Reject a table declaration using an invalid identifier."""
-    with pytest.raises(DBSpecParseError):
-        parse_table_declaration(f"TABLE {identifier}.{TABLE_NAME}")
-    with pytest.raises(DBSpecParseError):
-        parse_table_declaration(f"TABLE {SCHEMA}.{identifier}")
+    reject(f"TABLE {identifier}.{TABLE_NAME}")
+    reject(f"TABLE {SCHEMA}.{identifier}")

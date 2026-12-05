@@ -29,16 +29,20 @@ SIMPLE_NULL_VALUE = True
 # Error message regexes
 # ---------------------
 MSG_EMPTY = "Column declaration cannot be empty"
-MSG_NAME_TYPE = "Missing/invalid <column_name> and/or <data_type>"
+MSG_NAME_TYPE_INVALID = (
+    r"""Missing/invalid <column_name> and/or <data_type>: (['"]).*\1"""
+)
 MSG_MISSING_REQUIRED = "Missing NULL/NOT NULL or IDENTITY clause"
 MSG_MUTUAL_EXCLUSION = (
-    r"IDENTITY and (NULL/NOT NULL|DEFAULT) clauses are mutually exclusive"
+    "IDENTITY and (NULL/NOT NULL|DEFAULT) clauses are mutually exclusive"
 )
 MSG_DEFAULT_ORDER = "DEFAULT clause cannot precede NULL/NOT NULL clause"
-MSG_NULL_EXPRESSION = "Unexpected expression after NULL/NOT NULL clause"
-MSG_IDENTITY_SPEC = "Invalid IDENTITY specification"
+MSG_NULL_EXPRESSION = (
+    r"""Unexpected expression after NULL/NOT NULL clause: (['"]).*\1"""
+)
+MSG_IDENTITY_SPEC = r"""Invalid IDENTITY specification: (['"]).*\1"""
 MSG_IDENTITY_INCREMENT = "Identity increment cannot be zero"
-MSG_MISSING_DEFAULT = "Missing DEFAULT expression"
+MSG_DEFAULT_MISSING = "Missing DEFAULT expression"
 
 
 # -------------------------
@@ -157,7 +161,7 @@ def test_valid_keyword_like_name(name: str) -> None:
 )
 def test_invalid_name_type(name_type: str) -> None:
     """Reject a missing/invalid column name and/or data type."""
-    reject(f"{name_type} {SIMPLE_NULL_CLAUSE}", MSG_NAME_TYPE)
+    reject(f"{name_type} {SIMPLE_NULL_CLAUSE}", MSG_NAME_TYPE_INVALID)
 
 
 # -----------
@@ -270,7 +274,7 @@ def test_valid_default_separator(separator: str) -> None:
 def test_invalid_default() -> None:
     """Reject a missing default expression."""
     reject(
-        f"{SIMPLE_NAME_TYPE} {SIMPLE_NULL_CLAUSE} DEFAULT", MSG_MISSING_DEFAULT
+        f"{SIMPLE_NAME_TYPE} {SIMPLE_NULL_CLAUSE} DEFAULT", MSG_DEFAULT_MISSING
     )
 
 
@@ -453,22 +457,25 @@ def test_invalid_repeated_identity_as_specification() -> None:
     # empty input before any parsing
     (("", MSG_EMPTY), "empty-first"),
     # invalid name/type before any clause validation
-    (("idINT", MSG_NAME_TYPE), "name-type-before-missing-required"),
+    (("idINT", MSG_NAME_TYPE_INVALID), "name-type-before-missing-required"),
     (
-        ("idINT IDENTITY NULL", MSG_NAME_TYPE),
+        ("idINT IDENTITY NULL", MSG_NAME_TYPE_INVALID),
         "name-type-before-mutual-exclusion",
     ),
     (
-        ("idINT DEFAULT foo NOT NULL", MSG_NAME_TYPE),
+        ("idINT DEFAULT foo NOT NULL", MSG_NAME_TYPE_INVALID),
         "name-type-before-default-order",
     ),
-    (("idINT NULL foo", MSG_NAME_TYPE), "name-type-before-null-expression"),
     (
-        ("idINT IDENTITY(1)", MSG_NAME_TYPE),
+        ("idINT NULL foo", MSG_NAME_TYPE_INVALID),
+        "name-type-before-null-expression",
+    ),
+    (
+        ("idINT IDENTITY(1)", MSG_NAME_TYPE_INVALID),
         "name-type-before-identity-specification",
     ),
     (
-        ("idINT NOT NULL DEFAULT", MSG_NAME_TYPE),
+        ("idINT NOT NULL DEFAULT", MSG_NAME_TYPE_INVALID),
         "name-type-before-missing-default",
     ),
     # missing required before missing default

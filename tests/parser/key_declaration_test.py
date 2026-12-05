@@ -19,33 +19,41 @@ from tests.utils import (
 # Error message regexes
 # ---------------------
 MSG_EMPTY = "Key declaration cannot be empty"
-MSG_INVALID_KEY = (
-    "Key declaration must contain exactly one occurrence of "
-    "PRIMARY KEY, UNIQUE, or FOREIGN KEY"
+MSG_KEY_INVALID = (
+    "Key declaration must contain exactly one "
+    "occurrence of PRIMARY KEY, UNIQUE, or FOREIGN KEY"
 )
 MSG_KEY_NOT_AT_START = (
     "Key declaration must start with PRIMARY KEY, UNIQUE, or FOREIGN KEY"
 )
-MSG_PK_COLUMN_LIST = "Invalid PRIMARY KEY <column_list>"
-MSG_UQ_COLUMN_LIST = "Invalid UNIQUE <column_list>"
-MSG_FK_COLUMN_LIST = "Invalid FOREIGN KEY <column_list>"
-MSG_PK_COLUMNS_DUPLICATE = "PrimaryKey contains duplicate columns"
-MSG_UQ_COLUMNS_DUPLICATE = "UniqueKey contains duplicate columns"
-MSG_FK_COLUMNS_DUPLICATE = "ForeignKey contains duplicate columns"
+MSG_PK_COLUMN_LIST = r"""Invalid PRIMARY KEY <column_list>: (['"]).*\1"""
+MSG_UQ_COLUMN_LIST = r"""Invalid UNIQUE <column_list>: (['"]).*\1"""
+MSG_FK_COLUMN_LIST = r"""Invalid FOREIGN KEY <column_list>: (['"]).*\1"""
+MSG_PK_COLUMNS_DUPLICATE = (
+    r"""PrimaryKey contains duplicate columns: (['"]).*\1"""
+)
+MSG_UQ_COLUMNS_DUPLICATE = (
+    r"""UniqueKey contains duplicate columns: (['"]).*\1"""
+)
+MSG_FK_COLUMNS_DUPLICATE = (
+    r"""ForeignKey contains duplicate columns: (['"]).*\1"""
+)
 MSG_REF_COUNT = (
     "Foreign key declaration must contain exactly one REFERENCES keyword"
 )
-MSG_REF_TARGET = "Invalid REFERENCES target"
-MSG_REF_COLUMN_LIST = "Invalid REFERENCES <column_list>"
-MSG_REF_COLUMNS_DUPLICATE = "ForeignKey contains duplicate referenced columns"
+MSG_REF_TARGET = r"""Invalid REFERENCES target: (['"]).*\1"""
+MSG_REF_COLUMN_LIST = r"""Invalid REFERENCES <column_list>: (['"]).*\1"""
+MSG_REF_COLUMNS_DUPLICATE = (
+    r"""ForeignKey contains duplicate referenced columns: (['"]).*\1"""
+)
 MSG_FK_COLUMN_COUNT = (
     "ForeignKey must have the same number of local and referenced columns"
 )
-MSG_FK_MULTIPLE_TRIGGERS = (
-    r"Foreign key declaration cannot contain "
+MSG_FK_TRIGGERS_MULTIPLE = (
+    "Foreign key declaration cannot contain "
     "multiple ON (DELETE|UPDATE) clauses"
 )
-MSG_FK_ACTION = r"Invalid ON (DELETE|UPDATE) action"
+MSG_FK_ACTION_INVALID = r"""Invalid ON (?:DELETE|UPDATE) action: (['"]).*\1"""
 
 
 # -------------------------
@@ -88,7 +96,7 @@ def test_invalid_empty_declaration(declaration: str) -> None:
 )
 def test_invalid_missing_key_type(declaration: str) -> None:
     """Reject a key declaration with a missing key type."""
-    reject(declaration, MSG_INVALID_KEY)
+    reject(declaration, MSG_KEY_INVALID)
 
 
 ### multiple key types ###
@@ -106,7 +114,7 @@ def test_invalid_missing_key_type(declaration: str) -> None:
 )
 def test_invalid_multiple_key_types(declaration: str) -> None:
     """Reject a key declaration with multiple key types."""
-    reject(declaration, MSG_INVALID_KEY)
+    reject(declaration, MSG_KEY_INVALID)
 
 
 # ---------------------
@@ -640,7 +648,10 @@ def test_valid_fk_action_directly_after_bracket() -> None:
 )
 def test_invalid_fk_action(action: str) -> None:
     """Reject unsupported or incomplete referential actions."""
-    reject(f"FOREIGN KEY id REFERENCES dbo.users(id) {action}", MSG_FK_ACTION)
+    reject(
+        f"FOREIGN KEY id REFERENCES dbo.users(id) {action}",
+        MSG_FK_ACTION_INVALID,
+    )
 
 
 @parametrize_cases(
@@ -662,7 +673,7 @@ def test_invalid_fk_action(action: str) -> None:
 )
 def test_invalid_fk_multiple_action_clauses(declaration: str) -> None:
     """Reject duplicate actions for the same trigger."""
-    reject(declaration, MSG_FK_MULTIPLE_TRIGGERS)
+    reject(declaration, MSG_FK_TRIGGERS_MULTIPLE)
 
 
 def test_valid_fk_references_on_identifier() -> None:
