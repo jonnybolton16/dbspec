@@ -50,22 +50,22 @@ def parametrize_cases(
 # ----------
 # Whitespace
 # ----------
-WHITESPACE_SEPARATORS = [
+WHITESPACE_SEPARATORS = (
     (" ", "single-space"),
     ("    ", "multiple-spaces"),
     ("\t", "tab"),
     (" \t ", "mixed"),
-]
-EMPTY_DECLARATIONS = [
+)
+EMPTY_DECLARATIONS = (
     ("", "empty_blank"),
     *((sep, f"empty_{case_id}") for sep, case_id in WHITESPACE_SEPARATORS),
-]
+)
 
 
 # -----------
 # Identifiers
 # -----------
-VALID_IDENTIFIERS = [
+VALID_IDENTIFIERS = (
     ("dbo", "lowercase-letters"),
     ("MY_TABLE", "uppercase-letters-and-underscores"),
     ("Column0123456789", "mixed-case-letters-and-digits"),
@@ -75,12 +75,12 @@ VALID_IDENTIFIERS = [
     ("[123abc]", "leading-digit-with-brackets"),
     ("[café]", "non-ascii-with-brackets"),
     ("[aB '5~@]]#)]", "other-characters-with-brackets"),
-]
+)
 VALID_IDENTIFIER_TUPLE = tuple(
     identifier for identifier, _ in VALID_IDENTIFIERS
 )
 VALID_IDENTIFIER = VALID_IDENTIFIER_TUPLE[0]
-INVALID_IDENTIFIERS = [
+INVALID_IDENTIFIERS = (
     ("[]", "empty-with-brackets"),
     ("123abc", "leading-digit-without-brackets"),
     ("café", "non-ascii-without-brackets"),
@@ -90,7 +90,7 @@ INVALID_IDENTIFIERS = [
     ("123abc]", "missing-opening-bracket"),
     ("[123abc", "missing-closing-bracket"),
     ("[[123abc]]", "trailing-escaped-closing-bracket"),
-]
+)
 
 
 # -----------------------------
@@ -100,7 +100,7 @@ SCHEMA = "dbo"
 TABLE_NAME = "organisations"
 VALID_SCHEMA_TABLE_FORMAT = f"{SCHEMA}.{TABLE_NAME}"
 VALID_SCHEMA_TABLE = TableName(SCHEMA, TABLE_NAME)
-INVALID_SCHEMA_TABLE_FORMATS = [
+INVALID_SCHEMA_TABLE_FORMATS = (
     (f"{TABLE_NAME}", "single-identifier"),
     (f".{TABLE_NAME}", "missing-schema"),
     (f"{SCHEMA}.", "missing-table-name"),
@@ -109,4 +109,4 @@ INVALID_SCHEMA_TABLE_FORMATS = [
     (f"{SCHEMA} .{TABLE_NAME}", "space-before-separator"),
     (f"{SCHEMA}. {TABLE_NAME}", "space-after-separator"),
     (f"{VALID_SCHEMA_TABLE_FORMAT}.extra", "additional-identifier"),
-]
+)

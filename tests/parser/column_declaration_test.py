@@ -371,7 +371,7 @@ def test_invalid_missing_required(declaration: str) -> None:
 # --------------------------
 # Mutually exclusive clauses
 # --------------------------
-NULL_COMPANIONS = ["NULL", "NOT NULL"]
+NULL_COMPANIONS = ("NULL", "NOT NULL")
 
 
 @parametrize_cases(
@@ -383,10 +383,10 @@ NULL_COMPANIONS = ["NULL", "NOT NULL"]
             "-".join(clause.lower().replace(" ", "-") for clause in clauses),
         )
         for nullability in NULL_COMPANIONS
-        for clauses in [
-            ["IDENTITY", nullability],
-            [nullability, "IDENTITY"],
-        ]
+        for clauses in (
+            ("IDENTITY", nullability),
+            (nullability, "IDENTITY"),
+        )
     ),
     # identity with default, in either order
     ("IDENTITY DEFAULT foo", "identity-default"),
@@ -401,11 +401,11 @@ NULL_COMPANIONS = ["NULL", "NOT NULL"]
             ),
         )
         for nullability in NULL_COMPANIONS
-        for clauses in [
-            ["IDENTITY", nullability, "DEFAULT foo"],
-            [nullability, "IDENTITY", "DEFAULT foo"],
-            [nullability, "DEFAULT foo", "IDENTITY"],
-        ]
+        for clauses in (
+            ("IDENTITY", nullability, "DEFAULT foo"),
+            (nullability, "IDENTITY", "DEFAULT foo"),
+            (nullability, "DEFAULT foo", "IDENTITY"),
+        )
     ),
 )  # fmt:skip
 def test_invalid_mutual_exclusions(declaration: str) -> None:
