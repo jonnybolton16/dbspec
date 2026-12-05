@@ -157,8 +157,10 @@ def test_valid_pk_keyword_whitespace(space: str) -> None:
 
 ### valid identifiers, with/without brackets ###
 @parametrize_cases(
-    ("left", "right"), (("(", ")"), "brackets"), ((" ", ""), "bare")
-)
+    ("left", "right"),
+    (("(", ")"), "brackets"),
+    ((" ", ""), "bare"),
+)  # fmt: skip
 @parametrize_cases("column", *VALID_IDENTIFIERS)
 def test_valid_pk_single(left: str, right: str, column: str) -> None:
     """Parse a valid one-column key, with or without brackets."""
@@ -170,8 +172,10 @@ def test_valid_pk_single(left: str, right: str, column: str) -> None:
 
 ### valid multi-column declarations, with/without brackets ###
 @parametrize_cases(
-    ("left", "right"), (("(", ")"), "brackets"), ((" ", ""), "bare")
-)
+    ("left", "right"),
+    (("(", ")"), "brackets"),
+    ((" ", ""), "bare"),
+)  # fmt: skip
 @parametrize_cases("space", *WHITESPACE_SEPARATORS)
 def test_valid_pk_multi(left: str, right: str, space: str) -> None:
     """Parse a valid multi-column primary key.
@@ -277,7 +281,7 @@ def test_invalid_pk_duplicate_columns() -> None:
     ("UNIQUE", "upper"),
     ("unique", "lower"),
     ("Unique", "mixed"),
-)
+)  # fmt: skip
 def test_valid_uq_keyword_variant(keyword: str) -> None:
     """Parse a unique key declaration with a varying keyword format."""
     key = parse_key_declaration(f"{keyword} id")
@@ -411,7 +415,7 @@ def test_valid_fk_multi() -> None:
     "column_list",
     ("", "blank"),
     ("id,", "trailing-comma"),
-)
+)  # fmt: skip
 def test_invalid_fk_malformed(column_list: str) -> None:
     """Reject a foreign key with a malformed column list."""
     reject(
@@ -463,14 +467,9 @@ def test_valid_fk_references_target_identifier(identifier: str) -> None:
 
 
 @parametrize_cases("identifier", *INVALID_IDENTIFIERS)
-def test_invalid_fk_references_target_identifier(
-    identifier: str,
-) -> None:
+def test_invalid_fk_references_target_identifier(identifier: str) -> None:
     """Reject a referenced schema.table using an invalid identifier."""
-    reject(
-        f"FOREIGN KEY id REFERENCES {identifier}.users(id)",
-        MSG_REF_TARGET,
-    )
+    reject(f"FOREIGN KEY id REFERENCES {identifier}.users(id)", MSG_REF_TARGET)
 
     reject(
         f"FOREIGN KEY id REFERENCES dbo.{identifier}(id)",
@@ -483,7 +482,7 @@ def test_invalid_fk_references_target_identifier(
     "fmt",
     ("", "blank"),
     *INVALID_SCHEMA_TABLE_FORMATS,
-)
+)  # fmt: skip
 def test_invalid_fk_references_target_format(fmt: str) -> None:
     """Reject a referenced schema.table with using an invalid format."""
     reject(f"FOREIGN KEY id REFERENCES {fmt}(id)", MSG_REF_TARGET)
@@ -566,7 +565,11 @@ def test_invalid_fk_column_counts(columns: str, ref_columns: str) -> None:
     ("SET DEFAULT", "set-default"),
     ("SET NULL", "set-null"),
 )
-@parametrize_cases("trigger", ("DELETE", "delete"), ("UPDATE", "update"))
+@parametrize_cases(
+    "trigger",
+    ("DELETE", "delete"),
+    ("UPDATE", "update"),
+)  # fmt: skip
 def test_valid_fk_action_single(action: str, trigger: str) -> None:
     """Parse supported ON DELETE and ON UPDATE actions."""
     key = parse_key_declaration(

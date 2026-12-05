@@ -40,7 +40,7 @@ MSG_REF_COLUMNS_DUPLICATE = (
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 def test_column_string_stripping(key_type: type[Key]) -> None:
     """Strip whitespace from column names."""
     columns = tuple(f"  {name}  " for name in VALID_IDENTIFIER_TUPLE)
@@ -69,7 +69,7 @@ def test_column_string_stripping(key_type: type[Key]) -> None:
     "key_type",
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
-)
+)  # fmt: skip
 def test_valid_local_columns(key_type: type[Key]) -> None:
     """Accept one or more distinct local columns."""
     key_type(columns=(VALID_IDENTIFIER,))
@@ -81,7 +81,7 @@ def test_valid_local_columns(key_type: type[Key]) -> None:
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 def test_invalid_local_columns_empty(key_type: type[Key]) -> None:
     """Reject no local columns."""
     with pytest.raises(
@@ -103,7 +103,7 @@ def test_invalid_local_columns_empty(key_type: type[Key]) -> None:
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 @parametrize_cases("name", *VALID_IDENTIFIERS)
 def test_valid_local_column_name(key_type: type[Key], name: str) -> None:
     """Accept a valid local column identifier."""
@@ -122,7 +122,7 @@ def test_valid_local_column_name(key_type: type[Key], name: str) -> None:
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 @parametrize_cases("name", *INVALID_IDENTIFIERS, *EMPTY_DECLARATIONS)
 def test_invalid_local_column_name(key_type: type[Key], name: str) -> None:
     """Reject an invalid or empty local column identifier."""
@@ -147,12 +147,12 @@ def test_invalid_local_column_name(key_type: type[Key], name: str) -> None:
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 @parametrize_cases(
     "columns",
     (("id", "id"), "raw"),
     (("id", " id "), "after-stripping"),
-)
+)  # fmt: skip
 def test_invalid_local_columns_duplicates(
     key_type: type[Key], columns: tuple[str, ...]
 ) -> None:
@@ -238,7 +238,7 @@ def test_invalid_referenced_column_name(name: str) -> None:
     "columns",
     (("id", "id"), "raw"),
     (("id", " id "), "after-stripping"),
-)
+)  # fmt: skip
 def test_invalid_referenced_columns_duplicates(
     columns: tuple[str, ...],
 ) -> None:

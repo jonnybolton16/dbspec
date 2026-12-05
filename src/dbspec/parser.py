@@ -317,7 +317,7 @@ def parse_key_declaration(declaration: str) -> Key:  # noqa: C901
     trigger_regexes = {
         "delete": r"ON\s+DELETE",
         "update": r"ON\s+UPDATE",
-    }
+    }  # fmt: skip
     trigger_matches = {
         trigger: list(
             re.finditer(

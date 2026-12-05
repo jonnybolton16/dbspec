@@ -146,10 +146,7 @@ def test_valid_keyword_like_name(name: str) -> None:
     ("", "blank"),
     ("idINT", "single-token"),
     *(
-        (
-            f"{name} {SIMPLE_TYPE}",
-            f"name-identifier_{case_id}",
-        )
+        (f"{name} {SIMPLE_TYPE}", f"name-identifier_{case_id}")
         for name, case_id in INVALID_IDENTIFIERS
         if name != "aB '5~@]]#)"
         # excluded as type currently accepts "'5~@]]#) <SIMPLE_TYPE>"
@@ -174,10 +171,7 @@ def test_invalid_name_type(name_type: str) -> None:
     (("null", True), "lower"),
     (("nOt NuLl", False), "mixed"),
     *(
-        (
-            (f"NOT{sep}NULL", False),
-            f"separator_{case_id}",
-        )
+        ((f"NOT{sep}NULL", False), f"separator_{case_id}")
         for sep, case_id in WHITESPACE_SEPARATORS
     ),
 )
@@ -247,7 +241,7 @@ def test_valid_default_expression(expression: str) -> None:
     ("DEFAULT", "upper"),
     ("default", "lower"),
     ("Default", "mixed"),
-)
+)  # fmt: skip
 def test_valid_default_case(keyword: str) -> None:
     """Parse a case-insensitive default keyword."""
     column = parse_column_declaration(
@@ -364,7 +358,7 @@ def test_invalid_identity_zero_increment() -> None:
     "declaration",
     ("", "no-options"),
     ("DEFAULT foo", "default-only"),
-)
+)  # fmt: skip
 def test_invalid_missing_required(declaration: str) -> None:
     """Reject a declaration missing NULL, NOT NULL, or IDENTITY."""
     reject(f"{SIMPLE_NAME_TYPE} {declaration}", MSG_MISSING_REQUIRED)
@@ -409,7 +403,7 @@ NULL_COMPANIONS = ["NULL", "NOT NULL"]
             [nullability, "DEFAULT foo", "IDENTITY"],
         ]
     ),
-)
+)  # fmt:skip
 def test_invalid_mutual_exclusions(declaration: str) -> None:
     """Reject mutually exclusive clauses."""
     reject(f"{SIMPLE_NAME_TYPE} {declaration}", MSG_MUTUAL_EXCLUSION)
@@ -545,9 +539,7 @@ def test_invalid_multiple_errors(
         (
             "description NVARCHAR(200) NULL",
             Column(
-                name="description",
-                datatype="NVARCHAR(200)",
-                nullable=True,
+                name="description", datatype="NVARCHAR(200)", nullable=True
             ),
         ),
         "null-no-default",

@@ -230,7 +230,7 @@ def test_invalid_key_type() -> None:
     (PrimaryKey, "pk"),
     (UniqueKey, "uq"),
     (ForeignKey, "fk"),
-)
+)  # fmt: skip
 def test_invalid_key_missing_column(key_type: type[Key]) -> None:
     """Reject keys containing a column not present in the table."""
     table = Table(identifier=VALID_SCHEMA_TABLE)
@@ -415,7 +415,7 @@ def test_valid_foreign_key_set_null(
     "valid_columns",
     ((), "no-valid"),
     ((nullable_column,), "some-valid"),
-)
+)  # fmt: skip
 def test_invalid_foreign_key_set_null(
     on_delete: ReferentialAction,
     on_update: ReferentialAction,

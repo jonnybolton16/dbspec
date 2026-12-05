@@ -32,6 +32,9 @@ extend-exclude = ["src/dbspec/_version.py"]
 line-length = 79
 target-version = "py311"
 
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -45,6 +48,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
+split-on-trailing-comma = false
 
 [tool.ruff.lint.per-file-ignores]
 ".github/scripts/*.py" = [
