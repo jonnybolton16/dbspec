@@ -7,10 +7,13 @@ on:
     branches: [main]
 
 jobs:
-  checks-and-tests:
-    name: Run checks & tests
+  python-versions:
+    name: Discover Python versions
 
     runs-on: ubuntu-latest
+
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
 
     steps:
       - name: Checkout repo
@@ -21,16 +24,66 @@ jobs:
         with:
           python-version-file: "pyproject.toml"
 
+      - name: Build Python version matrix
+        id: versions
+        run: |
+          versions="$(python .github/scripts/py_versions.py)"
+          printf 'versions=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+
+  checks-and-tests:
+    name: Test version
+
+    needs: python-versions
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ${{ fromJSON(needs.python-versions.outputs.versions) }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          check-latest: true
+
       - name: Install project and dev dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      - name: Run ruff
+      - name: Ruff linting check
         run: |
           python -m ruff check
+
+      - name: Ruff format check
+        if: always()
+        run: |
           python -m ruff format --check
 
       - name: Run pytest
+        if: always()
         run: |
           python -m pytest
+
+  required-check:
+    name: Run checks & tests
+
+    needs: checks-and-tests
+
+    if: ${{ always() }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify all versions succeeded
+        run: |
+          if [ "${{ needs.checks-and-tests.result }}" != success ]; then
+            echo "Not all versions succeeded"
+            exit 1
+          fi
