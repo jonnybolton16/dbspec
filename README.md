@@ -37,3 +37,7 @@ The `DBSpec` tooling requires the `.dbspec` file format to follow strict grammar
 ## Status
 
 `DBSpec` is currently under development.
+
+## Pull requests
+
+Pull requests must add or modify a file in `tests/` before they can be merged. If tests are not require for the PR's changes, @jonnybolton16 can apply the `tests-not-required` label to waive this check.
