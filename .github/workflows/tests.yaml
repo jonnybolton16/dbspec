@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: checks-and-tests-${{ github.event.number }}
+  cancel-in-progress: true
+
 jobs:
   python-versions:
     name: Discover Python versions
