@@ -31,7 +31,7 @@ jobs:
           printf 'versions=%s\n' "$versions" >> "$GITHUB_OUTPUT"
 
   checks-and-tests:
-    name: Run checks & tests
+    name: Test version
 
     needs: python-versions
 
@@ -70,3 +70,20 @@ jobs:
         if: always()
         run: |
           python -m pytest
+
+  required-check:
+    name: Run checks & tests
+
+    needs: checks-and-tests
+
+    if: ${{ always() }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify all versions succeeded
+        run: |
+          if [ "${{ needs.checks-and-tests.result }}" != success ]; then
+            echo "Not all versions succeeded"
+            exit 1
+          fi
