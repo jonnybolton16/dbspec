@@ -1,0 +1,74 @@
+name: Check Test-Changes In PR
+
+run-name: "Checking for changes to `tests/` for PR #${{ github.event.number }}"
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: test-changes-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  check-test-changes:
+    name: Check for test-changes
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check file-changes
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        shell: bash
+        run: |
+          files="$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" | jq --slurp '.')"
+          if jq -e 'any(
+            .[][];
+            (.filename | startswith("tests/")) and (.status | IN("added", "modified"))
+          )' <<< "$files" > /dev/null; then
+            echo "An added or modified test file was found."
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            if [ "$(jq '[.[][]] | length' <<< "$files")" -ge 3000 ]; then
+              echo "limit_reached=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Check tests-not-required label
+        if: ${{ steps.files.outputs.found == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+          FILE_LIMIT_REACHED: ${{ steps.files.outputs.limit_reached }}
+        shell: bash
+        run: |
+          issue="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER")"
+          if jq -e 'any(.labels[]; .name == "tests-not-required")' <<< "$issue" > /dev/null; then
+            events="$(gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/events?per_page=100" | jq --slurp '.')"
+            if jq -e '
+              [.[][] | select(.event == "labeled" and .label.name == "tests-not-required")]
+              | max_by(.created_at)
+              | .actor.login == "jonnybolton16"
+            ' <<< "$events" > /dev/null; then
+              echo "The tests-not-required label was applied by @jonnybolton16."
+              exit 0
+            fi
+            echo "::warning::The tests-not-required label only grants an exception when last applied by @jonnybolton16."
+          fi
+
+          echo "::error::Add or modify a file in tests/, or have @jonnybolton16 apply the tests-not-required label."
+          if [ "$FILE_LIMIT_REACHED" = true ]; then
+            echo "::warning::GitHub only returns the first 3000 changed files; test changes beyond that limit cannot be verified."
+          fi
+          exit 1
