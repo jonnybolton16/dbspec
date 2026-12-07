@@ -47,6 +47,10 @@ ignore = [
 force-sort-within-sections = true
 
 [tool.ruff.lint.per-file-ignores]
+".github/scripts/*.py" = [
+  "INP001", # .github/scripts is not a package
+  "T201",   # print, used by scripts
+]
 "tests/**/*.py" = [
   "INP001", # tests is not a package
   "S101",   # assertions, used by pytest
