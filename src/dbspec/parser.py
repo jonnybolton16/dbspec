@@ -6,38 +6,24 @@ Utilities for parsing DBSpec files into database schema model objects.
 import re
 
 from dbspec.errors import DBSpecParseError
+from dbspec.identifiers import BRACKETED_IDENTIFIER, VALID_IDENTIFIER
 from dbspec.models import (
     Column,
     ForeignKey,
     Identity,
     Key,
     PrimaryKey,
+    ReferentialAction,
     Table,
     TableName,
     UniqueKey,
 )
 
-# match valid schema/table/column identifiers (`docs/identifiers.md`)
-BRACKETED_IDENTIFIER = r"\[(?:[^\]]|\]\])+\]"
-VALID_IDENTIFIER = rf"(?:[A-Z_][A-Z0-9_]*|{BRACKETED_IDENTIFIER})"
-# (?:X|Y) -> either X or Y
-# X = [A-Z_][A-Z0-9_]*
-# [A-Z_] -> a letter (case-insensitive with re.IGNORECASE) or underscore
-# [A-Z0-9_]* -> zero or more word (alphanumeric/underscore) characters
-# X -> at least one word character, but not starting with a number
-# Y = \[(?:[^\]]|\]\])+\]
-# \[...\] -> matched square brackets
-# (?:x|y)+ -> one or more occurrences of x or y
-# x = [^\]] -> any character except a closing square bracket
-# y = \]\] -> an escaped closing square bracket
-# Y -> at least one character enclosed in square brackets, allowing
-#      escaped closing square brackets with ]]
-
-VALID_SCHEMA_TABLE = rf"({VALID_IDENTIFIER})\.({VALID_IDENTIFIER})"
-
 # in a CSV identifier list, at least one valid identifier
 # is required; any others must be comma-separated
 CSV_IDENTIFIER_LIST = rf"{VALID_IDENTIFIER}(?:\s*,\s*{VALID_IDENTIFIER})*"
+
+VALID_SCHEMA_TABLE = rf"({VALID_IDENTIFIER})\.({VALID_IDENTIFIER})"
 
 FOREIGN_KEY_ACTION = r"(?:CASCADE|NO\s+ACTION|SET\s+DEFAULT|SET\s+NULL)"
 
@@ -52,19 +38,19 @@ def _extract_fullmatch_groups(
     captures groups; otherwise, raise `DBSpecParseError`.
 
     Args:
-        pattern: The regex pattern to match, containing the capturing
-          groups to be extracted.
-        value: The string to match against the pattern.
-        msg: The error message to raise if the match fails.
-        flags: Optional regex flags.
+      pattern: The regex pattern to match, containing the capturing
+        groups to be extracted.
+      value: The string to match against the pattern.
+      msg: The error message to raise if the match fails.
+      flags: Optional regex flags.
 
     Returns:
-        A tuple containing the matched groups, with length equal to the
-          number of capturing groups in the pattern.
+      A tuple containing the matched groups, with length equal to the
+        number of capturing groups in the pattern.
 
     Raises:
-        DBSpecParseError: If the provided value does not fully match the
-          expected pattern.
+      DBSpecParseError: If the provided value does not fully match the
+        expected pattern.
     """
     match = re.fullmatch(pattern, value, flags=flags)
     if match is None:
@@ -72,19 +58,19 @@ def _extract_fullmatch_groups(
     return match.groups()
 
 
-def _parse_csv_identifier_list(value: str, name: str) -> list[str]:
+def _parse_csv_identifier_list(value: str, name: str) -> tuple[str, ...]:
     """Parse a comma-separated list of identifiers.
 
     Args:
-        value: The comma-separated list of identifiers to parse.
-        name: The name of the list being parsed, used in error messages.
+      value: The comma-separated list of identifiers to parse.
+      name: The name of the list being parsed, used in error messages.
 
     Returns:
-        A list of individual identifiers extracted from the input value.
+      A tuple of individual identifiers extracted from the input value.
 
     Raises:
-        DBSpecParseError: If the provided value is not a valid comma-
-          separated list of valid identifiers.
+      DBSpecParseError: If the provided value is not a valid comma-
+        separated list of valid identifiers.
     """
     # match either a bare or parenthesized list
     groups = _extract_fullmatch_groups(
@@ -95,7 +81,9 @@ def _parse_csv_identifier_list(value: str, name: str) -> list[str]:
     )
     identifier_list = groups[0] or groups[1]
 
-    return re.findall(VALID_IDENTIFIER, identifier_list, flags=re.IGNORECASE)
+    return tuple(
+        re.findall(VALID_IDENTIFIER, identifier_list, flags=re.IGNORECASE)
+    )
 
 
 def parse_column_declaration(declaration: str) -> Column:  # noqa: C901
@@ -197,8 +185,8 @@ def parse_column_declaration(declaration: str) -> Column:  # noqa: C901
     if has["nullability"]:
         if nullability_expression := keyword_expressions["nullability"]:
             msg = (
-                "Unexpected expression after NULL/NOT NULL clause: "
-                f"{nullability_expression!r}"
+                "Unexpected expression after NULL/NOT NULL "
+                f"clause: {nullability_expression!r}"
             )
             raise DBSpecParseError(msg)
         nullable = keyword_matches["nullability"].group().upper() == "NULL"
@@ -267,8 +255,8 @@ def parse_key_declaration(declaration: str) -> Key:  # noqa: C901
     ]
     if len(keyword_matches) != 1:
         msg = (
-            "Key declaration must contain exactly one occurrence of "
-            "PRIMARY KEY, UNIQUE, or FOREIGN KEY"
+            "Key declaration must contain exactly one "
+            "occurrence of PRIMARY KEY, UNIQUE, or FOREIGN KEY"
         )
         raise DBSpecParseError(msg)
     key_type, match = keyword_matches[0]
@@ -329,7 +317,7 @@ def parse_key_declaration(declaration: str) -> Key:  # noqa: C901
     trigger_regexes = {
         "delete": r"ON\s+DELETE",
         "update": r"ON\s+UPDATE",
-    }
+    }  # fmt: skip
     trigger_matches = {
         trigger: list(
             re.finditer(
@@ -413,8 +401,8 @@ def parse_key_declaration(declaration: str) -> Key:  # noqa: C901
         columns=columns,
         referenced_table=referenced_table,
         referenced_columns=referenced_columns,
-        on_delete=actions["delete"],
-        on_update=actions["update"],
+        on_delete=ReferentialAction(actions["delete"]),
+        on_update=ReferentialAction(actions["update"]),
     )
 
 

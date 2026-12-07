@@ -2,52 +2,70 @@
 
 import pytest
 
-from dbspec.errors import DBSpecParseError
-from dbspec.models import ForeignKey, PrimaryKey, UniqueKey
+from dbspec.errors import DBSpecModelError, DBSpecParseError
+from dbspec.models import ForeignKey, PrimaryKey, ReferentialAction, UniqueKey
 from dbspec.parser import parse_key_declaration
 from tests.utils import (
     EMPTY_DECLARATIONS,
     INVALID_IDENTIFIERS,
     INVALID_SCHEMA_TABLE_FORMATS,
+    VALID_IDENTIFIER_TUPLE,
     VALID_IDENTIFIERS,
     WHITESPACE_SEPARATORS,
     parametrize_cases,
 )
 
-VALID_IDENTIFIER_LIST = [identifier for identifier, _ in VALID_IDENTIFIERS]
-
 # ---------------------
 # Error message regexes
 # ---------------------
 MSG_EMPTY = "Key declaration cannot be empty"
-MSG_INVALID_KEY = (
-    "Key declaration must contain exactly one occurrence of "
-    "PRIMARY KEY, UNIQUE, or FOREIGN KEY"
+MSG_KEY_INVALID = (
+    "Key declaration must contain exactly one "
+    "occurrence of PRIMARY KEY, UNIQUE, or FOREIGN KEY"
 )
 MSG_KEY_NOT_AT_START = (
     "Key declaration must start with PRIMARY KEY, UNIQUE, or FOREIGN KEY"
 )
-MSG_PK_COLUMN_LIST = "Invalid PRIMARY KEY <column_list>"
-MSG_UQ_COLUMN_LIST = "Invalid UNIQUE <column_list>"
-MSG_FK_COLUMN_LIST = "Invalid FOREIGN KEY <column_list>"
+MSG_PK_COLUMN_LIST = r"""Invalid PRIMARY KEY <column_list>: (['"]).*\1"""
+MSG_UQ_COLUMN_LIST = r"""Invalid UNIQUE <column_list>: (['"]).*\1"""
+MSG_FK_COLUMN_LIST = r"""Invalid FOREIGN KEY <column_list>: (['"]).*\1"""
+MSG_PK_COLUMNS_DUPLICATE = (
+    r"""PrimaryKey contains duplicate columns: (['"]).*\1"""
+)
+MSG_UQ_COLUMNS_DUPLICATE = (
+    r"""UniqueKey contains duplicate columns: (['"]).*\1"""
+)
+MSG_FK_COLUMNS_DUPLICATE = (
+    r"""ForeignKey contains duplicate columns: (['"]).*\1"""
+)
 MSG_REF_COUNT = (
     "Foreign key declaration must contain exactly one REFERENCES keyword"
 )
-MSG_REF_TARGET = "Invalid REFERENCES target"
-MSG_REF_COLUMN_LIST = "Invalid REFERENCES <column_list>"
-MSG_FK_MULTIPLE_TRIGGERS = (
-    r"Foreign key declaration cannot contain "
+MSG_REF_TARGET = r"""Invalid REFERENCES target: (['"]).*\1"""
+MSG_REF_COLUMN_LIST = r"""Invalid REFERENCES <column_list>: (['"]).*\1"""
+MSG_REF_COLUMNS_DUPLICATE = (
+    r"""ForeignKey contains duplicate referenced columns: (['"]).*\1"""
+)
+MSG_FK_COLUMN_COUNT = (
+    "ForeignKey must have the same number of local and referenced columns"
+)
+MSG_FK_TRIGGERS_MULTIPLE = (
+    "Foreign key declaration cannot contain "
     "multiple ON (DELETE|UPDATE) clauses"
 )
-MSG_FK_ACTION = r"Invalid ON (DELETE|UPDATE) action"
+MSG_FK_ACTION_INVALID = r"""Invalid ON (?:DELETE|UPDATE) action: (['"]).*\1"""
 
 
 # -------------------------
 # Rejection helper function
 # -------------------------
-def reject(declaration: str, message: str) -> None:
+def reject(
+    declaration: str,
+    message: str,
+    error_type: type[Exception] = DBSpecParseError,
+) -> None:
     """Reject a key declaration with the expected error message."""
-    with pytest.raises(DBSpecParseError, match=message):
+    with pytest.raises(error_type, match=message):
         parse_key_declaration(declaration)
 
 
@@ -78,7 +96,7 @@ def test_invalid_empty_declaration(declaration: str) -> None:
 )
 def test_invalid_missing_key_type(declaration: str) -> None:
     """Reject a key declaration with a missing key type."""
-    reject(declaration, MSG_INVALID_KEY)
+    reject(declaration, MSG_KEY_INVALID)
 
 
 ### multiple key types ###
@@ -96,7 +114,7 @@ def test_invalid_missing_key_type(declaration: str) -> None:
 )
 def test_invalid_multiple_key_types(declaration: str) -> None:
     """Reject a key declaration with multiple key types."""
-    reject(declaration, MSG_INVALID_KEY)
+    reject(declaration, MSG_KEY_INVALID)
 
 
 # ---------------------
@@ -132,7 +150,7 @@ def test_valid_pk_keyword_variant(keyword: str) -> None:
     key = parse_key_declaration(f"{keyword} id")
 
     assert isinstance(key, PrimaryKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 ### whitespace between keyword and column list ###
@@ -142,26 +160,30 @@ def test_valid_pk_keyword_whitespace(space: str) -> None:
     key = parse_key_declaration(f"PRIMARY KEY{space}id")
 
     assert isinstance(key, PrimaryKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 ### valid identifiers, with/without brackets ###
 @parametrize_cases(
-    ("left", "right"), (("(", ")"), "brackets"), ((" ", ""), "bare")
-)
+    ("left", "right"),
+    (("(", ")"), "brackets"),
+    ((" ", ""), "bare"),
+)  # fmt: skip
 @parametrize_cases("column", *VALID_IDENTIFIERS)
 def test_valid_pk_single(left: str, right: str, column: str) -> None:
     """Parse a valid one-column key, with or without brackets."""
     key = parse_key_declaration(f"PRIMARY KEY{left}{column}{right}")
 
     assert isinstance(key, PrimaryKey)
-    assert key.columns == [column]
+    assert key.columns == (column,)
 
 
 ### valid multi-column declarations, with/without brackets ###
 @parametrize_cases(
-    ("left", "right"), (("(", ")"), "brackets"), ((" ", ""), "bare")
-)
+    ("left", "right"),
+    (("(", ")"), "brackets"),
+    ((" ", ""), "bare"),
+)  # fmt: skip
 @parametrize_cases("space", *WHITESPACE_SEPARATORS)
 def test_valid_pk_multi(left: str, right: str, space: str) -> None:
     """Parse a valid multi-column primary key.
@@ -171,11 +193,11 @@ def test_valid_pk_multi(left: str, right: str, space: str) -> None:
     """
     for sep in (",", f"{space},", f",{space}"):
         key = parse_key_declaration(
-            f"PRIMARY KEY{left}{sep.join(VALID_IDENTIFIER_LIST)}{right}"
+            f"PRIMARY KEY{left}{sep.join(VALID_IDENTIFIER_TUPLE)}{right}"
         )
 
         assert isinstance(key, PrimaryKey)
-        assert key.columns == VALID_IDENTIFIER_LIST
+        assert key.columns == VALID_IDENTIFIER_TUPLE
 
 
 ### column name contains key-type ###
@@ -196,7 +218,7 @@ def test_valid_pk_key_type_like_name(column: str) -> None:
     key = parse_key_declaration(f"PRIMARY KEY {column}")
 
     assert isinstance(key, PrimaryKey)
-    assert key.columns == [column]
+    assert key.columns == (column,)
 
 
 ### valid whitespace around brackets ###
@@ -212,7 +234,7 @@ def test_valid_pk_bracket_whitespace(space: str) -> None:
         key = parse_key_declaration(f"PRIMARY KEY {column}")
 
         assert isinstance(key, PrimaryKey)
-        assert key.columns == ["id"]
+        assert key.columns == ("id",)
 
 
 ### invalid identifiers ###
@@ -228,7 +250,7 @@ def test_invalid_pk_single(column: str) -> None:
 )
 def test_invalid_pk_multi(index: int) -> None:
     """Reject a multi-column primary key using an invalid identifier."""
-    columns = list(reversed(VALID_IDENTIFIER_LIST))
+    columns = list(reversed(VALID_IDENTIFIER_TUPLE))
     columns[index] = INVALID_IDENTIFIERS[index][0]
 
     reject(f"PRIMARY KEY ({', '.join(columns)})", MSG_PK_COLUMN_LIST)
@@ -253,6 +275,11 @@ def test_invalid_pk_malformed(column_list: str) -> None:
     reject(f"PRIMARY KEY {column_list}", MSG_PK_COLUMN_LIST)
 
 
+def test_invalid_pk_duplicate_columns() -> None:
+    """Reject a primary key with duplicate columns."""
+    reject("PRIMARY KEY (id, id)", MSG_PK_COLUMNS_DUPLICATE, DBSpecModelError)
+
+
 # -----------
 # Unique keys
 # -----------
@@ -262,13 +289,13 @@ def test_invalid_pk_malformed(column_list: str) -> None:
     ("UNIQUE", "upper"),
     ("unique", "lower"),
     ("Unique", "mixed"),
-)
+)  # fmt: skip
 def test_valid_uq_keyword_variant(keyword: str) -> None:
     """Parse a unique key declaration with a varying keyword format."""
     key = parse_key_declaration(f"{keyword} id")
 
     assert isinstance(key, UniqueKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 ### KEY keyword passed ###
@@ -283,7 +310,7 @@ def test_valid_uq_single() -> None:
     key = parse_key_declaration("UNIQUE [column name]")
 
     assert isinstance(key, UniqueKey)
-    assert key.columns == ["[column name]"]
+    assert key.columns == ("[column name]",)
 
 
 def test_valid_uq_multi() -> None:
@@ -291,12 +318,17 @@ def test_valid_uq_multi() -> None:
     key = parse_key_declaration("UNIQUE (id, [column name], code)")
 
     assert isinstance(key, UniqueKey)
-    assert key.columns == ["id", "[column name]", "code"]
+    assert key.columns == ("id", "[column name]", "code")
 
 
 def test_invalid_uq_malformed() -> None:
     """Reject a unique key with a malformed column list."""
     reject("UNIQUE ,code", MSG_UQ_COLUMN_LIST)
+
+
+def test_invalid_uq_duplicate_columns() -> None:
+    """Reject a unique key with duplicate columns."""
+    reject("UNIQUE (id, id)", MSG_UQ_COLUMNS_DUPLICATE, DBSpecModelError)
 
 
 # ------------
@@ -318,7 +350,7 @@ def test_valid_fk_keyword_variant(keyword: str) -> None:
     key = parse_key_declaration(f"{keyword} id REFERENCES dbo.users(id)")
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 @parametrize_cases(
@@ -335,7 +367,7 @@ def test_valid_fk_references_variant(keyword: str, space: str) -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 ### invalid REFERENCES counts ###
@@ -360,7 +392,7 @@ def test_valid_fk_bracketed_references() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["[references]"]
+    assert key.columns == ("[references]",)
 
 
 def test_invalid_fk_bracketed_references() -> None:
@@ -374,7 +406,7 @@ def test_valid_fk_single() -> None:
     key = parse_key_declaration("FOREIGN KEY(id)REFERENCES dbo.users(id)")
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["id"]
+    assert key.columns == ("id",)
 
 
 def test_valid_fk_multi() -> None:
@@ -384,19 +416,28 @@ def test_valid_fk_multi() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["tenant_id", "user_id"]
+    assert key.columns == ("tenant_id", "user_id")
 
 
 @parametrize_cases(
     "column_list",
     ("", "blank"),
     ("id,", "trailing-comma"),
-)
+)  # fmt: skip
 def test_invalid_fk_malformed(column_list: str) -> None:
     """Reject a foreign key with a malformed column list."""
     reject(
         f"FOREIGN KEY {column_list}REFERENCES dbo.users(id)",
         MSG_FK_COLUMN_LIST,
+    )
+
+
+def test_invalid_fk_duplicate_columns() -> None:
+    """Reject a foreign key with duplicate columns."""
+    reject(
+        "FOREIGN KEY (id, id) REFERENCES dbo.users (a, b)",
+        MSG_FK_COLUMNS_DUPLICATE,
+        DBSpecModelError,
     )
 
 
@@ -434,14 +475,9 @@ def test_valid_fk_references_target_identifier(identifier: str) -> None:
 
 
 @parametrize_cases("identifier", *INVALID_IDENTIFIERS)
-def test_invalid_fk_references_target_identifier(
-    identifier: str,
-) -> None:
+def test_invalid_fk_references_target_identifier(identifier: str) -> None:
     """Reject a referenced schema.table using an invalid identifier."""
-    reject(
-        f"FOREIGN KEY id REFERENCES {identifier}.users(id)",
-        MSG_REF_TARGET,
-    )
+    reject(f"FOREIGN KEY id REFERENCES {identifier}.users(id)", MSG_REF_TARGET)
 
     reject(
         f"FOREIGN KEY id REFERENCES dbo.{identifier}(id)",
@@ -454,7 +490,7 @@ def test_invalid_fk_references_target_identifier(
     "fmt",
     ("", "blank"),
     *INVALID_SCHEMA_TABLE_FORMATS,
-)
+)  # fmt: skip
 def test_invalid_fk_references_target_format(fmt: str) -> None:
     """Reject a referenced schema.table with using an invalid format."""
     reject(f"FOREIGN KEY id REFERENCES {fmt}(id)", MSG_REF_TARGET)
@@ -479,16 +515,16 @@ def test_valid_fk_references_column_brackets(left: str, right: str) -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["id"]
-    assert key.referenced_columns == ["ref_id"]
+    assert key.columns == ("id",)
+    assert key.referenced_columns == ("ref_id",)
 
     key = parse_key_declaration(
         f"FOREIGN KEY a, b REFERENCES dbo.users{left}c, d{right}"
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.columns == ["a", "b"]
-    assert key.referenced_columns == ["c", "d"]
+    assert key.columns == ("a", "b")
+    assert key.referenced_columns == ("c", "d")
 
 
 @parametrize_cases(
@@ -506,6 +542,29 @@ def test_invalid_fk_references_malformed(column_list: str) -> None:
     )
 
 
+def test_invalid_fk_references_duplicate() -> None:
+    """Reject a foreign key with duplicate REFERENCES columns."""
+    reject(
+        "FOREIGN KEY (id, other) REFERENCES dbo.users (id, id)",
+        MSG_REF_COLUMNS_DUPLICATE,
+        DBSpecModelError,
+    )
+
+
+@parametrize_cases(
+    ("columns", "ref_columns"),
+    (("(id, other)", "(id)"), "more-local"),
+    (("(id)", "(id, other)"), "more-referenced"),
+)
+def test_invalid_fk_column_counts(columns: str, ref_columns: str) -> None:
+    """Reject a foreign key with mismatched column counts."""
+    reject(
+        f"FOREIGN KEY {columns} REFERENCES dbo.users {ref_columns}",
+        MSG_FK_COLUMN_COUNT,
+        DBSpecModelError,
+    )
+
+
 ### referential actions ###
 @parametrize_cases(
     "action",
@@ -514,7 +573,11 @@ def test_invalid_fk_references_malformed(column_list: str) -> None:
     ("SET DEFAULT", "set-default"),
     ("SET NULL", "set-null"),
 )
-@parametrize_cases("trigger", ("DELETE", "delete"), ("UPDATE", "update"))
+@parametrize_cases(
+    "trigger",
+    ("DELETE", "delete"),
+    ("UPDATE", "update"),
+)  # fmt: skip
 def test_valid_fk_action_single(action: str, trigger: str) -> None:
     """Parse supported ON DELETE and ON UPDATE actions."""
     key = parse_key_declaration(
@@ -523,11 +586,11 @@ def test_valid_fk_action_single(action: str, trigger: str) -> None:
 
     assert isinstance(key, ForeignKey)
     if trigger == "DELETE":
-        assert key.on_delete == action
-        assert key.on_update == "NO ACTION"
+        assert key.on_delete is ReferentialAction(action)
+        assert key.on_update is ReferentialAction.NO_ACTION
     else:
-        assert key.on_update == action
-        assert key.on_delete == "NO ACTION"
+        assert key.on_update is ReferentialAction(action)
+        assert key.on_delete is ReferentialAction.NO_ACTION
 
 
 def test_valid_fk_action_both() -> None:
@@ -538,8 +601,8 @@ def test_valid_fk_action_both() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.on_delete == "SET NULL"
-    assert key.on_update == "CASCADE"
+    assert key.on_delete is ReferentialAction.SET_NULL
+    assert key.on_update is ReferentialAction.CASCADE
 
 
 def test_valid_fk_action_reversed() -> None:
@@ -550,8 +613,8 @@ def test_valid_fk_action_reversed() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.on_delete == "SET DEFAULT"
-    assert key.on_update == "SET NULL"
+    assert key.on_delete is ReferentialAction.SET_DEFAULT
+    assert key.on_update is ReferentialAction.SET_NULL
 
 
 def test_valid_fk_action_cases() -> None:
@@ -562,8 +625,8 @@ def test_valid_fk_action_cases() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.on_delete == "SET NULL"
-    assert key.on_update == "NO ACTION"
+    assert key.on_delete is ReferentialAction.SET_NULL
+    assert key.on_update is ReferentialAction.NO_ACTION
 
 
 def test_valid_fk_action_directly_after_bracket() -> None:
@@ -573,8 +636,8 @@ def test_valid_fk_action_directly_after_bracket() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_columns == ["id"]
-    assert key.on_delete == "CASCADE"
+    assert key.referenced_columns == ("id",)
+    assert key.on_delete is ReferentialAction.CASCADE
 
 
 @parametrize_cases(
@@ -585,7 +648,10 @@ def test_valid_fk_action_directly_after_bracket() -> None:
 )
 def test_invalid_fk_action(action: str) -> None:
     """Reject unsupported or incomplete referential actions."""
-    reject(f"FOREIGN KEY id REFERENCES dbo.users(id) {action}", MSG_FK_ACTION)
+    reject(
+        f"FOREIGN KEY id REFERENCES dbo.users(id) {action}",
+        MSG_FK_ACTION_INVALID,
+    )
 
 
 @parametrize_cases(
@@ -607,7 +673,7 @@ def test_invalid_fk_action(action: str) -> None:
 )
 def test_invalid_fk_multiple_action_clauses(declaration: str) -> None:
     """Reject duplicate actions for the same trigger."""
-    reject(declaration, MSG_FK_MULTIPLE_TRIGGERS)
+    reject(declaration, MSG_FK_TRIGGERS_MULTIPLE)
 
 
 def test_valid_fk_references_on_identifier() -> None:
@@ -623,4 +689,4 @@ def test_valid_fk_references_on_identifier() -> None:
 
     assert isinstance(key, ForeignKey)
     assert key.referenced_table.name == "on"
-    assert key.on_delete == "CASCADE"
+    assert key.on_delete is ReferentialAction.CASCADE
