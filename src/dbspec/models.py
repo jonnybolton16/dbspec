@@ -299,7 +299,7 @@ class Table:
 
         self._columns[column.name] = column
 
-    def add_key(self, key: Key) -> None:  # noqa: C901
+    def add_key(self, key: Key) -> None:
         """Add a key to the table.
 
         Raises:

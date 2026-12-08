@@ -44,13 +44,15 @@ A `DBSpec` file defining a table has the form:
 ...
 ```
 
-The first line of the file must be a [table declaration](tables.md), followed by a blank line.
+The first line of the file must be a [table declaration](tables.md).
 
-The next section contains all of the table's [column declarations](columns.md). These may form a single block, or they may be grouped into separated blocks separated by blank lines. There may also may be single-line comments (starting with `--`) interleaved between them.
+The next section contains the table's [column declarations](columns.md), with one single-line declaration per column. All tables require at least one column.
 
-Following the column declarations, any [keys](keys.md), [checks](checks.md), [RLS policies](rls.md), [triggers](triggers.md) and [indexes](indexes.md) can be declared. The header `@@ <CATEGORY>` must be included to delimit these declarations from the columns, and from each other.
+Following the column declarations, any [keys](keys.md), [checks](checks.md), [RLS policies](rls.md), [triggers](triggers.md) and [indexes](indexes.md) can be declared. The grammar for each type of declaration is described on its respective page. The header `@@ <CATEGORY>` must be included to delimit these declarations from the columns, and from each other.
 
-The grammar for each type of declaration is described on its respective page.
+> **Note:** DBSpec supports an `@@ COLUMNS` header, but it is not required. This header can be used to place columns after another category, if desired.
+
+> **Note:** Any `@@ <CATEGORY>` header can appear more than once, for switching between categories multiple times, if desired.
 
 ## RLS Predicates
 
