@@ -164,7 +164,7 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
 
     # category pattern-to-collector mapping
     # and unknown-category line tracker
-    category_functions = [(r"COLUMNS", collect_column), (r"KEYS", collect_key)]
+    category_functions = [("COLUMNS", collect_column), ("KEYS", collect_key)]
     unknown_category_line: DBSpecLine | None = None
 
     # separate the first line containing the table declaration
@@ -308,7 +308,7 @@ def parse_column_declaration(declaration: str) -> Column:
     # replace with underscores of the same length,
     # so match positions still index into `declaration`
     masked = re.sub(
-        rf"{BRACKETED_IDENTIFIER}|'(?:[^']|'')*'",
+        f"{BRACKETED_IDENTIFIER}|'(?:[^']|'')*'",
         lambda m: "_" * len(m.group()),
         declaration,
     )
@@ -318,8 +318,8 @@ def parse_column_declaration(declaration: str) -> Column:
     # <expression> associated with each keyword
     keyword_regexes = {
         "nullability": r"(?:NOT\s+)?NULL",
-        "identity": r"IDENTITY",
-        "default": r"DEFAULT",
+        "identity": "IDENTITY",
+        "default": "DEFAULT",
     }
     keyword_matches = {
         keyword: re.search(rf"(?<!\S){regex}\b", masked, flags=re.IGNORECASE)
@@ -449,7 +449,7 @@ def parse_key_declaration(declaration: str) -> Key:
     # and that it is correctly placed at the start
     keyword_regexes = {
         "primary": r"PRIMARY\s+KEY",
-        "unique": r"UNIQUE",
+        "unique": "UNIQUE",
         "foreign": r"FOREIGN\s+KEY",
     }
     keyword_matches = [
@@ -593,7 +593,7 @@ def parse_key_declaration(declaration: str) -> Key:
         if not has[trigger]:
             continue
         (action,) = _extract_fullmatch_groups(
-            rf"({FOREIGN_KEY_ACTION})",
+            f"({FOREIGN_KEY_ACTION})",
             trigger_expressions[trigger],
             (
                 f"Invalid ON {trigger.upper()} action: "

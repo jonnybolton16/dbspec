@@ -101,7 +101,7 @@ TABLE_NAME = "organisations"
 VALID_SCHEMA_TABLE_FORMAT = f"{SCHEMA}.{TABLE_NAME}"
 VALID_SCHEMA_TABLE = TableName(SCHEMA, TABLE_NAME)
 INVALID_SCHEMA_TABLE_FORMATS = (
-    (f"{TABLE_NAME}", "single-identifier"),
+    (TABLE_NAME, "single-identifier"),
     (f".{TABLE_NAME}", "missing-schema"),
     (f"{SCHEMA}.", "missing-table-name"),
     (f"{SCHEMA} {TABLE_NAME}", "incorrect-separator-space"),
