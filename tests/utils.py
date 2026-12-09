@@ -1,6 +1,8 @@
 """DBSpec test utilities."""
 
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
@@ -10,6 +12,22 @@ from dbspec.models import TableName
 # -------
 # Helpers
 # -------
+def make_dbspec_file(
+    tmp_dir: Path,
+    content: str | bytes | None = None,
+    file_type: str = ".dbspec",
+) -> Path:
+    """Return a unique path, writing content if provided."""
+    file_path = tmp_dir / f"{uuid4()}{file_type}"
+
+    if isinstance(content, str):
+        file_path.write_text(content)
+    elif isinstance(content, bytes):
+        file_path.write_bytes(content)
+
+    return file_path
+
+
 def parametrize_cases(
     argnames: str | tuple[str, ...], *cases: tuple[Any, str]
 ) -> pytest.MarkDecorator:
