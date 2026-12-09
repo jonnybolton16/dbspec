@@ -450,7 +450,7 @@ def test_invalid_database_validation_foreign_keys(tmp_path: Path) -> None:
         "missing_column INT NOT NULL\n"
         "@@ KEYS\n"
         "FOREIGN KEY missing_table REFERENCES dbo.missing(id)\n"
-        "FOREIGN KEY target_id, missing_column REFERENCES dbo.target(id, missing)\n"
+        "FOREIGN KEY target_id, missing_column REFERENCES dbo.target(id, missing)\n"  # noqa: E501
         "FOREIGN KEY target_id REFERENCES dbo.target(id)",
     )
 

@@ -54,7 +54,7 @@ def test_valid_table_and_columns() -> None:
     )
 
     assert isinstance(table, Table)
-    assert len(table.columns) == 2  # noqa: PLR2004
+    assert len(table.columns) == 2
 
 
 def test_invalid_table_declaration_missing() -> None:
@@ -102,7 +102,7 @@ def test_valid_category_switch(column_header: tuple[str, ...]) -> None:
     )
 
     assert isinstance(table, Table)
-    assert len(table.columns) == 2  # noqa: PLR2004
+    assert len(table.columns) == 2
     assert table.primary_key is not None
     assert len(table.unique_keys) == 1
     assert len(table.foreign_keys) == 1
@@ -268,7 +268,7 @@ def test_valid_build_keys_after_columns() -> None:
     )
 
     assert isinstance(table, Table)
-    assert len(table.columns) == 2  # noqa: PLR2004
+    assert len(table.columns) == 2
     assert table.primary_key is not None
     assert len(table.unique_keys) == 1
     assert len(table.foreign_keys) == 1

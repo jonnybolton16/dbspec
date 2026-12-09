@@ -42,11 +42,14 @@ ignore = [
     "COM812",  # trailing commas, use formatter instead
     "CPY001",  # copyright notice, not required
     "ERA001",  # commented-out code, useful when developing
-    "FIX002",  # todos, useful when developing
+    "FIX002",  # TODOs, useful when developing
     "PLR0912", # complex functions, allowed
+    "PLR0913", # complex functions, allowed
     "PLR0915", # complex functions, allowed
-    "TD002",   # todo author, not required
-    "TD003",   # todo link, not required
+    "PLR0917", # complex functions, allowed
+    "TC003",   # TYPE_CHECKING imports, not required
+    "TD002",   # TODO author, not required
+    "TD003",   # TODO link, not required
 ]
 
 [tool.ruff.lint.isort]
@@ -59,8 +62,9 @@ split-on-trailing-comma = false
   "T201",   # print, used by scripts
 ]
 "tests/**/*.py" = [
-  "INP001", # tests is not a package
-  "S101",   # assertions, used by pytest
+  "INP001",  # tests is not a package
+  "PLR2004", # magic-value comparison, used by tests
+  "S101",    # assertions, used by tests
 ]
 "tests/models/key_model_test.py" = [
   "PT012", # allow `if key_type is ForeignKey` inside `pytest.raises` block
