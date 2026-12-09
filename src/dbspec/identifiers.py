@@ -4,7 +4,7 @@ import re
 
 # match valid schema/table/column identifiers (docs/identifiers.md)
 BRACKETED_IDENTIFIER = r"\[(?:[^\]]|\]\])+\]"
-VALID_IDENTIFIER = rf"(?:[A-Z_][A-Z0-9_]*|{BRACKETED_IDENTIFIER})"
+VALID_IDENTIFIER = f"(?:[A-Z_][A-Z0-9_]*|{BRACKETED_IDENTIFIER})"
 # (?:X|Y) -> either X or Y
 # X = [A-Z_][A-Z0-9_]*
 # [A-Z_] -> a letter (case-insensitive with re.IGNORECASE) or underscore

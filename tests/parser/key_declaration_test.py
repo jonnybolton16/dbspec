@@ -450,8 +450,8 @@ def test_valid_fk_references_target_whitespace(space: str) -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_table.schema == "dbo"
-    assert key.referenced_table.name == "users"
+    assert key.ref_table.schema == "dbo"
+    assert key.ref_table.name == "users"
 
 
 @parametrize_cases("identifier", *VALID_IDENTIFIERS)
@@ -462,16 +462,16 @@ def test_valid_fk_references_target_identifier(identifier: str) -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_table.schema == identifier
-    assert key.referenced_table.name == "users"
+    assert key.ref_table.schema == identifier
+    assert key.ref_table.name == "users"
 
     key = parse_key_declaration(
         f"FOREIGN KEY id REFERENCES dbo.{identifier}(id)"
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_table.schema == "dbo"
-    assert key.referenced_table.name == identifier
+    assert key.ref_table.schema == "dbo"
+    assert key.ref_table.name == identifier
 
 
 @parametrize_cases("identifier", *INVALID_IDENTIFIERS)
@@ -516,7 +516,7 @@ def test_valid_fk_references_column_brackets(left: str, right: str) -> None:
 
     assert isinstance(key, ForeignKey)
     assert key.columns == ("id",)
-    assert key.referenced_columns == ("ref_id",)
+    assert key.ref_columns == ("ref_id",)
 
     key = parse_key_declaration(
         f"FOREIGN KEY a, b REFERENCES dbo.users{left}c, d{right}"
@@ -524,7 +524,7 @@ def test_valid_fk_references_column_brackets(left: str, right: str) -> None:
 
     assert isinstance(key, ForeignKey)
     assert key.columns == ("a", "b")
-    assert key.referenced_columns == ("c", "d")
+    assert key.ref_columns == ("c", "d")
 
 
 @parametrize_cases(
@@ -636,7 +636,7 @@ def test_valid_fk_action_directly_after_bracket() -> None:
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_columns == ("id",)
+    assert key.ref_columns == ("id",)
     assert key.on_delete is ReferentialAction.CASCADE
 
 
@@ -681,12 +681,12 @@ def test_valid_fk_references_on_identifier() -> None:
     key = parse_key_declaration("FOREIGN KEY id REFERENCES on.users(id)")
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_table.schema == "on"
+    assert key.ref_table.schema == "on"
 
     key = parse_key_declaration(
         "FOREIGN KEY id REFERENCES dbo.on(id) ON DELETE CASCADE"
     )
 
     assert isinstance(key, ForeignKey)
-    assert key.referenced_table.name == "on"
+    assert key.ref_table.name == "on"
     assert key.on_delete is ReferentialAction.CASCADE

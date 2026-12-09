@@ -47,14 +47,12 @@ def test_column_string_stripping(key_type: type[Key]) -> None:
     if key_type is ForeignKey:
         key = key_type(
             columns=columns,
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=tuple(reversed(columns)),
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=tuple(reversed(columns)),
         )
 
         assert key.columns == VALID_IDENTIFIER_TUPLE
-        assert key.referenced_columns == tuple(
-            reversed(VALID_IDENTIFIER_TUPLE)
-        )
+        assert key.ref_columns == tuple(reversed(VALID_IDENTIFIER_TUPLE))
 
     else:
         key = key_type(columns=columns)
@@ -89,11 +87,7 @@ def test_invalid_local_columns_empty(key_type: type[Key]) -> None:
         match=MSG_COLUMNS_EMPTY.format(key_type=key_type.__name__),
     ):
         if key_type is ForeignKey:
-            key_type(
-                columns=(),
-                referenced_table=VALID_SCHEMA_TABLE,
-                referenced_columns=(),
-            )
+            key_type(columns=(), ref_table=VALID_SCHEMA_TABLE, ref_columns=())
         else:
             key_type(columns=())
 
@@ -110,8 +104,8 @@ def test_valid_local_column_name(key_type: type[Key], name: str) -> None:
     if key_type is ForeignKey:
         key_type(
             columns=(name,),
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=(VALID_IDENTIFIER,),
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=(VALID_IDENTIFIER,),
         )
     else:
         key_type(columns=(name,))
@@ -135,8 +129,8 @@ def test_invalid_local_column_name(key_type: type[Key], name: str) -> None:
         if key_type is ForeignKey:
             key_type(
                 columns=(name,),
-                referenced_table=VALID_SCHEMA_TABLE,
-                referenced_columns=(VALID_IDENTIFIER,),
+                ref_table=VALID_SCHEMA_TABLE,
+                ref_columns=(VALID_IDENTIFIER,),
             )
         else:
             key_type(columns=(name,))
@@ -166,8 +160,8 @@ def test_invalid_local_columns_duplicates(
         if key_type is ForeignKey:
             key_type(
                 columns=columns,
-                referenced_table=VALID_SCHEMA_TABLE,
-                referenced_columns=("id", "other"),
+                ref_table=VALID_SCHEMA_TABLE,
+                ref_columns=("id", "other"),
             )
         else:
             key_type(columns=columns)
@@ -180,31 +174,31 @@ def test_valid_foreign_key_column_counts() -> None:
     """Accept matching local and referenced column-counts."""
     ForeignKey(
         columns=(VALID_IDENTIFIER,),
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=(VALID_IDENTIFIER,),
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=(VALID_IDENTIFIER,),
     )
     ForeignKey(
         columns=VALID_IDENTIFIER_TUPLE,
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=VALID_IDENTIFIER_TUPLE,
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=VALID_IDENTIFIER_TUPLE,
     )
 
 
 @parametrize_cases(
-    ("columns", "referenced_columns"),
+    ("columns", "ref_columns"),
     ((("id", "user_id"), ("org_id",)), "more-local"),
     ((("id",), ("user_id", "org_id")), "more-referenced"),
     ((("id",), ()), "no-referenced"),
 )
 def test_invalid_foreign_key_column_counts(
-    columns: tuple[str, ...], referenced_columns: tuple[str, ...]
+    columns: tuple[str, ...], ref_columns: tuple[str, ...]
 ) -> None:
     """Reject mismatched local and referenced column counts."""
     with pytest.raises(DBSpecModelError, match=MSG_FK_COLUMN_COUNTS):
         ForeignKey(
             columns=columns,
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=referenced_columns,
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=ref_columns,
         )
 
 
@@ -213,8 +207,8 @@ def test_valid_referenced_column_name(name: str) -> None:
     """Accept a valid referenced column identifier."""
     ForeignKey(
         columns=(VALID_IDENTIFIER,),
-        referenced_table=VALID_SCHEMA_TABLE,
-        referenced_columns=(name,),
+        ref_table=VALID_SCHEMA_TABLE,
+        ref_columns=(name,),
     )
 
 
@@ -229,8 +223,8 @@ def test_invalid_referenced_column_name(name: str) -> None:
     ):
         ForeignKey(
             columns=(VALID_IDENTIFIER,),
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=(name,),
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=(name,),
         )
 
 
@@ -249,6 +243,6 @@ def test_invalid_referenced_columns_duplicates(
     ):
         ForeignKey(
             columns=("id", "other"),
-            referenced_table=VALID_SCHEMA_TABLE,
-            referenced_columns=columns,
+            ref_table=VALID_SCHEMA_TABLE,
+            ref_columns=columns,
         )
