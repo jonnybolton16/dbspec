@@ -8,6 +8,7 @@ import pytest
 
 from dbspec.errors import DBSpecLoadError
 from dbspec.loader import SymlinkPolicy, load_database
+from dbspec.models import Database
 from tests.utils import (
     VALID_SCHEMA_TABLE_FORMAT,
     make_dbspec_file,
@@ -402,8 +403,18 @@ def test_invalid_directory_file_errors(tmp_path: Path) -> None:
 # --------------------
 # Pre-build validation
 # --------------------
-def test_invalid_duplicate_table_definition(tmp_path: Path) -> None:
+def test_invalid_duplicate_table_definition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Reject duplicate table definitions from multiple files."""
+    monkeypatch.setattr(
+        Database,
+        "add_table",
+        lambda _, __: pytest.fail(
+            "Database.add_table() called with validation errors"
+        ),
+    )
+
     make_dbspec_file(tmp_path, "TABLE dbo.test\nid INT IDENTITY")
     make_dbspec_file(tmp_path, "TABLE dbo.test\nid INT IDENTITY")
 

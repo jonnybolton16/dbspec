@@ -215,8 +215,23 @@ def test_invalid_category_resume_parsing() -> None:
 # ---------------------
 # File-level validation
 # ---------------------
-def test_invalid_no_columns() -> None:
+def test_invalid_no_columns(monkeypatch: pytest.MonkeyPatch) -> None:
     """Report missing columns before attempting to build table."""
+    monkeypatch.setattr(
+        Table,
+        "add_column",
+        lambda _, __: pytest.fail(
+            "Table.add_column() called with validation errors"
+        ),
+    )
+    monkeypatch.setattr(
+        Table,
+        "add_key",
+        lambda _, __: pytest.fail(
+            "Table.add_key() called with validation errors"
+        ),
+    )
+
     reject(
         make_dbspec_lines(
             f"TABLE {VALID_SCHEMA_TABLE_FORMAT}",
@@ -229,8 +244,25 @@ def test_invalid_no_columns() -> None:
     )
 
 
-def test_invalid_validation_errors_before_model_build() -> None:
+def test_invalid_validation_errors_before_model_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Report all validation errors before attempting to build table."""
+    monkeypatch.setattr(
+        Table,
+        "add_column",
+        lambda _, __: pytest.fail(
+            "Table.add_column() called with validation errors"
+        ),
+    )
+    monkeypatch.setattr(
+        Table,
+        "add_key",
+        lambda _, __: pytest.fail(
+            "Table.add_key() called with validation errors"
+        ),
+    )
+
     reject(
         make_dbspec_lines(
             f"TABLE {VALID_SCHEMA_TABLE_FORMAT}",
