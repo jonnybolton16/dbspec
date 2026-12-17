@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 import pytest
 
-from dbspec.errors import DBSpecFileError, DBSpecModelError, DBSpecParseError
+from dbspec.errors import DBSpecFileError
 from dbspec.models import Table
 from dbspec.parser import DBSpecLine, parse_table_file
 from tests.utils import VALID_SCHEMA_TABLE_FORMAT, parametrize_cases
@@ -29,15 +29,18 @@ def make_dbspec_lines(*lines: str) -> list[DBSpecLine]:
 
 
 def reject(
-    lines: Iterable[DBSpecLine], error_count: int
-) -> list[DBSpecParseError | DBSpecModelError]:
+    lines: Iterable[DBSpecLine], error_info: int | Iterable[str]
+) -> None:
     """Reject a table file with the expected errors."""
     with pytest.raises(DBSpecFileError) as exc_info:
         parse_table_file(lines)
 
     errors = exc_info.value.args[0]
-    assert len(errors) == error_count
-    return errors
+    if isinstance(error_info, int):
+        assert len(errors) == error_info
+    elif isinstance(error_info, Iterable):
+        for error, expected in zip(errors, error_info, strict=True):
+            assert error.args[0] == expected
 
 
 # -----------------
@@ -148,18 +151,21 @@ def test_invalid_category_unrecognized(
         "id INT IDENTITY",
     )
 
-    errors = reject(make_dbspec_lines(*lines_before_unknown, *lines), 1)
-
-    assert errors[0].args[0] == message.format(
-        category=repr("UNKNOWN"),
-        x=len(lines_before_unknown) + 2,
-        y=len(lines_before_unknown) + len(lines) - 1,
+    reject(
+        make_dbspec_lines(*lines_before_unknown, *lines),
+        [
+            message.format(
+                category=repr("UNKNOWN"),
+                x=len(lines_before_unknown) + 2,
+                y=len(lines_before_unknown) + len(lines) - 1,
+            )
+        ],
     )
 
 
 def test_invalid_category_multiple_non_contiguous() -> None:
     """Reject multiple categories with non-contiguous line numbers."""
-    errors = reject(
+    reject(
         (
             DBSpecLine(1, f"TABLE {VALID_SCHEMA_TABLE_FORMAT}"),
             DBSpecLine(3, "id INT IDENTITY"),
@@ -171,24 +177,22 @@ def test_invalid_category_multiple_non_contiguous() -> None:
             DBSpecLine(17, "@@ COLUMNS"),
             DBSpecLine(20, "@@ UNKNOWN_END"),
         ),
-        4,
+        (
+            MSG_CATEGORY_UNKNOWN.format(category=repr("UNKNOWN_NONE")),
+            (
+                f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_ONE'))}"
+                "; skipped line 9"
+            ),
+            (
+                f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_MULTIPLE'))}"
+                "; skipped lines 14 to 16"
+            ),
+            (
+                f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_END'))}"
+                "; skipped lines 21 to end"
+            ),
+        ),
     )
-
-    assert [error.args[0] for error in errors] == [
-        MSG_CATEGORY_UNKNOWN.format(category=repr("UNKNOWN_NONE")),
-        (
-            f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_ONE'))}"
-            "; skipped line 9"
-        ),
-        (
-            f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_MULTIPLE'))}"
-            "; skipped lines 14 to 16"
-        ),
-        (
-            f"{MSG_CATEGORY_UNKNOWN.format(category=repr('UNKNOWN_END'))}"
-            "; skipped lines 21 to end"
-        ),
-    ]
 
 
 def test_invalid_category_resume_parsing() -> None:
@@ -213,7 +217,7 @@ def test_invalid_category_resume_parsing() -> None:
 # ---------------------
 def test_invalid_no_columns() -> None:
     """Report missing columns before attempting to build table."""
-    errors = reject(
+    reject(
         make_dbspec_lines(
             f"TABLE {VALID_SCHEMA_TABLE_FORMAT}",
             "@@ KEYS",
@@ -221,15 +225,13 @@ def test_invalid_no_columns() -> None:
             "UNIQUE name",
             "FOREIGN KEY name REFERENCES dbo.users(name)",
         ),
-        1,
+        [MSG_COLUMNS_MISSING],
     )
-
-    assert errors[0].args[0] == MSG_COLUMNS_MISSING
 
 
 def test_invalid_validation_errors_before_model_build() -> None:
     """Report all validation errors before attempting to build table."""
-    errors = reject(
+    reject(
         make_dbspec_lines(
             f"TABLE {VALID_SCHEMA_TABLE_FORMAT}",
             "id INT IDENTITY",
@@ -239,14 +241,12 @@ def test_invalid_validation_errors_before_model_build() -> None:
             "PRIMARY KEY id",
             "PRIMARY KEY name",
         ),
-        3,
+        (
+            MSG_COLUMN_DUPLICATE.format(name=repr("name")),
+            MSG_IDENTITY_MULTIPLE,
+            MSG_PK_MULTIPLE,
+        ),
     )
-
-    assert [error.args[0] for error in errors] == [
-        MSG_COLUMN_DUPLICATE.format(name=repr("name")),
-        MSG_IDENTITY_MULTIPLE,
-        MSG_PK_MULTIPLE,
-    ]
 
 
 # --------------
