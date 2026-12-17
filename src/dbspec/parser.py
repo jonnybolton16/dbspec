@@ -1,18 +1,22 @@
 """DBSpec parser utilities.
 
-Utilities for parsing DBSpec files into database schema model objects.
+Utilities for parsing DBSpec file content into database schema model
+objects. Files are discovered and read by the loader, with their content
+passed to the parser.
 """
 
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import chain
+from pathlib import Path
 import re
 
 from dbspec.errors import DBSpecFileError, DBSpecModelError, DBSpecParseError
 from dbspec.identifiers import BRACKETED_IDENTIFIER, VALID_IDENTIFIER
 from dbspec.models import (
     Column,
+    DBSpecFileModel,
     ForeignKey,
     Identity,
     Key,
@@ -164,7 +168,7 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
 
     # category pattern-to-collector mapping
     # and unknown-category line tracker
-    category_functions = [(r"COLUMNS", collect_column), (r"KEYS", collect_key)]
+    category_functions = [("COLUMNS", collect_column), ("KEYS", collect_key)]
     unknown_category_line: DBSpecLine | None = None
 
     # separate the first line containing the table declaration
@@ -292,6 +296,53 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
     return table
 
 
+FILE_TYPE_PARSERS = (("TABLE", parse_table_file),)
+
+
+def parse_dbspec_file(path: Path) -> DBSpecFileModel:
+    """Parse the contents of a DBSpec file.
+
+    The keyword present in the first non-blank, non-comment line of the
+    file identifies the DBSpec file type (e.g. table, trigger, stored
+    procedure; see `docs/grammar.md`). This helper reads the file and
+    dispatches its contents to the appropriate parser.
+
+    Raises:
+      DBSpecFileError: If
+       - the file cannot be read
+       - no content is found
+       - the DBSpec file type cannot be determined or is unrecognized
+       - any parse or model errors are encountered in the file (these
+         are aggregated and raised together)
+    """
+    # attempt to read the file
+    try:
+        text = path.read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        raise DBSpecFileError(str(e)) from e
+
+    # split file into non-blank, non-comment lines with line numbers
+    lines = [
+        DBSpecLine(line_no, stripped)
+        for line_no, line in enumerate(text.splitlines(), start=1)
+        if (stripped := line.strip()) and not stripped.startswith("--")
+    ]
+    if not lines:
+        msg = "No non-blank, non-comment lines found"
+        raise DBSpecFileError(msg)
+
+    # determine the file type from the first line
+    # and dispatch to the appropriate parser
+    first_line = lines[0]
+    for word, file_parser in FILE_TYPE_PARSERS:
+        if re.match(rf"{word}(?:\s|$)", first_line.text, flags=re.IGNORECASE):
+            return file_parser(lines)
+
+    # raise if unknown file type found
+    msg = f"Unrecognized DBSpec file type: {first_line.text.split()[0]!r}"
+    raise DBSpecFileError(msg)
+
+
 def parse_column_declaration(declaration: str) -> Column:
     """Parse a column declaration into a `Column` object.
 
@@ -308,7 +359,7 @@ def parse_column_declaration(declaration: str) -> Column:
     # replace with underscores of the same length,
     # so match positions still index into `declaration`
     masked = re.sub(
-        rf"{BRACKETED_IDENTIFIER}|'(?:[^']|'')*'",
+        f"{BRACKETED_IDENTIFIER}|'(?:[^']|'')*'",
         lambda m: "_" * len(m.group()),
         declaration,
     )
@@ -318,8 +369,8 @@ def parse_column_declaration(declaration: str) -> Column:
     # <expression> associated with each keyword
     keyword_regexes = {
         "nullability": r"(?:NOT\s+)?NULL",
-        "identity": r"IDENTITY",
-        "default": r"DEFAULT",
+        "identity": "IDENTITY",
+        "default": "DEFAULT",
     }
     keyword_matches = {
         keyword: re.search(rf"(?<!\S){regex}\b", masked, flags=re.IGNORECASE)
@@ -449,7 +500,7 @@ def parse_key_declaration(declaration: str) -> Key:
     # and that it is correctly placed at the start
     keyword_regexes = {
         "primary": r"PRIMARY\s+KEY",
-        "unique": r"UNIQUE",
+        "unique": "UNIQUE",
         "foreign": r"FOREIGN\s+KEY",
     }
     keyword_matches = [
@@ -561,19 +612,15 @@ def parse_key_declaration(declaration: str) -> Key:
         if ordered_matches
         else references_part
     )
-    (referenced_schema, referenced_table_name, referenced_column_list) = (
-        _extract_fullmatch_groups(
-            rf"{VALID_SCHEMA_TABLE}(\s+.*|\s*\(.*|)",
-            reference_target,
-            f"Invalid REFERENCES target: {reference_target!r}",
-            flags=re.IGNORECASE,
-        )
+    (ref_schema, ref_table_name, ref_column_list) = _extract_fullmatch_groups(
+        rf"{VALID_SCHEMA_TABLE}(\s+.*|\s*\(.*|)",
+        reference_target,
+        f"Invalid REFERENCES target: {reference_target!r}",
+        flags=re.IGNORECASE,
     )
-    referenced_table = TableName(
-        schema=referenced_schema, name=referenced_table_name
-    )
-    referenced_columns = _parse_csv_identifier_list(
-        referenced_column_list.strip(), "REFERENCES <column_list>"
+    ref_table = TableName(schema=ref_schema, name=ref_table_name)
+    ref_columns = _parse_csv_identifier_list(
+        ref_column_list.strip(), "REFERENCES <column_list>"
     )
 
     # extract, validate and normalise <action>
@@ -593,7 +640,7 @@ def parse_key_declaration(declaration: str) -> Key:
         if not has[trigger]:
             continue
         (action,) = _extract_fullmatch_groups(
-            rf"({FOREIGN_KEY_ACTION})",
+            f"({FOREIGN_KEY_ACTION})",
             trigger_expressions[trigger],
             (
                 f"Invalid ON {trigger.upper()} action: "
@@ -605,8 +652,8 @@ def parse_key_declaration(declaration: str) -> Key:
 
     return ForeignKey(
         columns=columns,
-        referenced_table=referenced_table,
-        referenced_columns=referenced_columns,
+        ref_table=ref_table,
+        ref_columns=ref_columns,
         on_delete=ReferentialAction(actions["delete"]),
         on_update=ReferentialAction(actions["update"]),
     )

@@ -61,8 +61,8 @@ def test_valid_format(declaration: str) -> None:
     "declaration",
     *EMPTY_DECLARATIONS,
     ("TABLE", "keyword-only"),
-    (f"{TABLE_NAME}", "schema-or-name-only"),
-    (f"{VALID_SCHEMA_TABLE_FORMAT}", "missing-keyword"),
+    (TABLE_NAME, "schema-or-name-only"),
+    (VALID_SCHEMA_TABLE_FORMAT, "missing-keyword"),
     (f"TABL {VALID_SCHEMA_TABLE_FORMAT}", "incorrect-keyword"),
     *(
         (f"TABLE {fmt}", case_id)

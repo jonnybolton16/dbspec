@@ -53,7 +53,7 @@ def discover_python_versions() -> list[str]:
         if py_versions:
             min_available = min(py_versions)
             msg += (
-                f"lowest available version above this is "
+                "lowest available version above this is "
                 f"{min_available[0]}.{min_available[1]}"
             )
         else:

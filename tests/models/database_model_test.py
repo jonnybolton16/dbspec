@@ -1,12 +1,13 @@
 """DBSpec database model tests."""
 
 from dataclasses import FrozenInstanceError
+from re import escape
 
 import pytest
 
 from dbspec.errors import DBSpecModelError
 from dbspec.models import Database, Table, TableName
-from tests.utils import SCHEMA, TABLE_NAME, VALID_SCHEMA_TABLE, escaped_repr
+from tests.utils import SCHEMA, TABLE_NAME, VALID_SCHEMA_TABLE
 
 # --------------
 # Error messages
@@ -69,7 +70,7 @@ def test_invalid_add_duplicate_table() -> None:
     with pytest.raises(
         DBSpecModelError,
         match=MSG_TABLE_DUPLICATE.format(
-            table=escaped_repr(f"{SCHEMA}.{TABLE_NAME}")
+            table=escape(repr(f"{SCHEMA}.{TABLE_NAME}"))
         ),
     ):
         db.add_table(Table(identifier=TableName(SCHEMA, TABLE_NAME)))
