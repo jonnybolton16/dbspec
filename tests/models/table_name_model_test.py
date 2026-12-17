@@ -1,5 +1,7 @@
 """DBSpec table-name model tests."""
 
+from re import escape
+
 import pytest
 
 from dbspec.errors import DBSpecModelError
@@ -12,7 +14,6 @@ from tests.utils import (
     VALID_IDENTIFIERS,
     VALID_SCHEMA_TABLE,
     VALID_SCHEMA_TABLE_FORMAT,
-    escaped_repr,
     parametrize_cases,
 )
 
@@ -48,7 +49,7 @@ def test_invalid_schema(schema: str) -> None:
     """Reject an invalid or empty schema identifier."""
     with pytest.raises(
         DBSpecModelError,
-        match=MSG_SCHEMA_INVALID.format(schema=escaped_repr(schema.strip())),
+        match=MSG_SCHEMA_INVALID.format(schema=escape(repr(schema.strip()))),
     ):
         TableName(schema=schema, name=TABLE_NAME)
 
@@ -67,7 +68,7 @@ def test_invalid_name(name: str) -> None:
     """Reject an invalid or empty name identifier."""
     with pytest.raises(
         DBSpecModelError,
-        match=MSG_NAME_INVALID.format(name=escaped_repr(name.strip())),
+        match=MSG_NAME_INVALID.format(name=escape(repr(name.strip()))),
     ):
         TableName(schema=SCHEMA, name=name)
 

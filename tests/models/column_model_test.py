@@ -1,5 +1,7 @@
 """DBSpec column model tests."""
 
+from re import escape
+
 import pytest
 
 from dbspec.errors import DBSpecModelError
@@ -8,7 +10,6 @@ from tests.utils import (
     EMPTY_DECLARATIONS,
     INVALID_IDENTIFIERS,
     VALID_IDENTIFIERS,
-    escaped_repr,
     parametrize_cases,
 )
 
@@ -61,7 +62,7 @@ def test_invalid_column_name(name: str) -> None:
     """Reject an invalid or empty column identifier."""
     with pytest.raises(
         DBSpecModelError,
-        match=MSG_NAME_INVALID.format(name=escaped_repr(name.strip())),
+        match=MSG_NAME_INVALID.format(name=escape(repr(name.strip()))),
     ):
         Column(name=name, datatype="INT", nullable=False)
 

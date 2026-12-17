@@ -18,7 +18,6 @@ from dbspec.models import (
 from tests.utils import (
     VALID_SCHEMA_TABLE,
     VALID_SCHEMA_TABLE_FORMAT,
-    escaped_repr,
     parametrize_cases,
 )
 
@@ -172,9 +171,7 @@ def test_invalid_add_duplicate_column() -> None:
 
     with pytest.raises(
         DBSpecModelError,
-        match=MSG_COLUMN_DUPLICATE.format(
-            name=escaped_repr(nullable_column.name)
-        ),
+        match=MSG_COLUMN_DUPLICATE.format(name=repr(nullable_column.name)),
     ):
         table.add_column(
             Column(

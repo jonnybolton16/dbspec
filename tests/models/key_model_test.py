@@ -1,5 +1,7 @@
 """DBSpec key model tests."""
 
+from re import escape
+
 import pytest
 
 from dbspec.errors import DBSpecModelError
@@ -11,7 +13,6 @@ from tests.utils import (
     VALID_IDENTIFIER_TUPLE,
     VALID_IDENTIFIERS,
     VALID_SCHEMA_TABLE,
-    escaped_repr,
     parametrize_cases,
 )
 
@@ -129,7 +130,7 @@ def test_invalid_local_column_name(key_type: type[Key], name: str) -> None:
     with pytest.raises(
         DBSpecModelError,
         match=MSG_COLUMNS_INVALID.format(
-            key_type=key_type.__name__, columns=escaped_repr(name.strip())
+            key_type=key_type.__name__, columns=escape(repr(name.strip()))
         ),
     ):
         if key_type is ForeignKey:
@@ -160,7 +161,7 @@ def test_invalid_local_columns_duplicates(
     with pytest.raises(
         DBSpecModelError,
         match=MSG_COLUMNS_DUPLICATE.format(
-            key_type=key_type.__name__, columns=escaped_repr("id")
+            key_type=key_type.__name__, columns=repr("id")
         ),
     ):
         if key_type is ForeignKey:
@@ -224,7 +225,7 @@ def test_invalid_referenced_column_name(name: str) -> None:
     with pytest.raises(
         DBSpecModelError,
         match=MSG_REF_COLUMNS_INVALID.format(
-            columns=escaped_repr(name.strip())
+            columns=escape(repr(name.strip()))
         ),
     ):
         ForeignKey(
@@ -245,7 +246,7 @@ def test_invalid_referenced_columns_duplicates(
     """Reject duplicate referenced columns after stripping."""
     with pytest.raises(
         DBSpecModelError,
-        match=MSG_REF_COLUMNS_DUPLICATE.format(columns=escaped_repr("id")),
+        match=MSG_REF_COLUMNS_DUPLICATE.format(columns=repr("id")),
     ):
         ForeignKey(
             columns=("id", "other"),

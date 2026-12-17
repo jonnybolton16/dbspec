@@ -1,6 +1,5 @@
 """DBSpec test utilities."""
 
-from re import escape
 from typing import Any
 
 import pytest
@@ -11,11 +10,6 @@ from dbspec.models import TableName
 # -------
 # Helpers
 # -------
-def escaped_repr(text: str) -> str:
-    """Return a regex-escaped quoted string."""
-    return escape(repr(text))
-
-
 def parametrize_cases(
     argnames: str | tuple[str, ...], *cases: tuple[Any, str]
 ) -> pytest.MarkDecorator:
