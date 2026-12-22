@@ -60,6 +60,9 @@ split-on-trailing-comma = false
   "INP001", # .github/scripts is not a package
   "T201",   # print, used by scripts
 ]
+"src/dbspec/cli.py" = [
+  "T201", # print, used by cli
+]
 "tests/**/*.py" = [
   "INP001",  # tests is not a package
   "PLR2004", # magic-value comparison, used by tests
