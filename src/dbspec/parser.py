@@ -153,7 +153,7 @@ def _unrecognized_category_error(
 
     return FileDiagnostic(
         f"Unrecognized category: {category!r}{skip_range}",
-        category_line.line_no,
+        line_numbers=category_line.line_no,
     )
 
 
@@ -194,9 +194,13 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
     try:
         table = parse_table_declaration(first_line.text)
     except DBSpecParseError as e:
-        parse_errors.append(FileDiagnostic(str(e), first_line.line_no))
+        parse_errors.append(
+            FileDiagnostic(str(e), line_numbers=first_line.line_no)
+        )
     except DBSpecModelError as e:
-        model_errors.append(FileDiagnostic(str(e), first_line.line_no))
+        model_errors.append(
+            FileDiagnostic(str(e), line_numbers=first_line.line_no)
+        )
 
     # attempt to parse the remaining lines
     # start by parsing as column declarations, switch when
@@ -241,9 +245,13 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
         try:
             collector(line)
         except DBSpecParseError as e:
-            parse_errors.append(FileDiagnostic(str(e), line.line_no))
+            parse_errors.append(
+                FileDiagnostic(str(e), line_numbers=line.line_no)
+            )
         except DBSpecModelError as e:
-            model_errors.append(FileDiagnostic(str(e), line.line_no))
+            model_errors.append(
+                FileDiagnostic(str(e), line_numbers=line.line_no)
+            )
 
     # after parsing all lines, we may still be in
     # an unknown category, so collect its error
@@ -270,7 +278,7 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
             model_errors.append(
                 FileDiagnostic(
                     f"Duplicate column: {column!r}",
-                    (item.line_no for item in items),
+                    line_numbers=(item.line_no for item in items),
                 )
             )
     if (
@@ -286,14 +294,14 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
         model_errors.append(
             FileDiagnostic(
                 "Multiple identity columns declared",
-                (item.line_no for item in identity_columns),
+                line_numbers=(item.line_no for item in identity_columns),
             )
         )
     if len(keys[PrimaryKey]) > 1:
         model_errors.append(
             FileDiagnostic(
                 "Multiple primary keys declared",
-                (item.line_no for item in keys[PrimaryKey]),
+                line_numbers=(item.line_no for item in keys[PrimaryKey]),
             )
         )
 
@@ -309,12 +317,16 @@ def parse_table_file(lines: Iterable[DBSpecLine]) -> Table:
         try:
             table.add_column(declaration.model)
         except DBSpecModelError as e:
-            model_errors.append(FileDiagnostic(str(e), declaration.line_no))
+            model_errors.append(
+                FileDiagnostic(str(e), line_numbers=declaration.line_no)
+            )
     for declaration in chain.from_iterable(keys.values()):
         try:
             table.add_key(declaration.model)
         except DBSpecModelError as e:
-            model_errors.append(FileDiagnostic(str(e), declaration.line_no))
+            model_errors.append(
+                FileDiagnostic(str(e), line_numbers=declaration.line_no)
+            )
 
     # raise errors collected during model build
     if model_errors:
@@ -367,7 +379,7 @@ def parse_dbspec_file(path: Path) -> DBSpecFileModel:
 
     # raise if unknown file type found
     msg = f"Unrecognized DBSpec file type: {first_line.text.split()[0]!r}"
-    raise DBSpecFileError(FileDiagnostic(msg, first_line.line_no))
+    raise DBSpecFileError(FileDiagnostic(msg, line_numbers=first_line.line_no))
 
 
 def parse_column_declaration(declaration: str) -> Column:
