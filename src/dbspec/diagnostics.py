@@ -8,6 +8,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from dbspec.models import DBSpecModel
+
 
 def _as_tuple[T](values: T | Iterable[T]) -> tuple[T, ...]:
     """Convert a value or iterable of values into a tuple."""
@@ -62,6 +64,27 @@ def _as_typed_tuple[T](
         raise TypeError(msg)
 
     return tuple(values)
+
+
+@dataclass(frozen=True)
+class ModelDiagnostic:
+    """A model-scoped error diagnostic.
+
+    Intended for model-scoped, database-level validation diagnostics.
+    Callers should map the DBSpec model objects to the corresponding
+    file locations.
+    """
+
+    message: str
+    objects: tuple[DBSpecModel, ...]
+
+    def __post_init__(self) -> None:
+        """Normalize objects."""
+        object.__setattr__(
+            self,
+            "objects",
+            _as_typed_tuple(self.objects, DBSpecModel, "objects"),
+        )
 
 
 @dataclass(frozen=True)

@@ -222,6 +222,6 @@ def load_database(
     try:
         database.validate()
     except DBSpecModelError as e:
-        raise DBSpecLoadError(*e.args) from e
+        raise DBSpecLoadError(map(convert_model_to_location, e.errors)) from e
 
     return database

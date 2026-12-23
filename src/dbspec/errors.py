@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dbspec.diagnostics import (
     DatabaseLoadDiagnostic,
     FileDiagnostic,
+    ModelDiagnostic,
     _as_typed_tuple,
 )
 
@@ -51,6 +52,19 @@ class DBSpecLoadError(DBSpecError):
 
 class DBSpecModelError(DBSpecError):
     """Raised when a DBSpec model fails validation."""
+
+    def __init__(
+        self, errors: str | ModelDiagnostic | Iterable[ModelDiagnostic]
+    ) -> None:
+        """Accept either a single message or model-error diagnostics."""
+        if isinstance(errors, str):
+            self.errors = ()
+            msg = errors
+        else:
+            self.errors = _as_typed_tuple(errors, ModelDiagnostic, "errors")
+            msg = "\n".join(map(str, self.errors))
+
+        super().__init__(msg)
 
 
 class DBSpecParseError(DBSpecError):
