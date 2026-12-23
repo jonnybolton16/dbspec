@@ -1,6 +1,7 @@
 """DBSpec exception types."""
 
 from collections.abc import Iterable
+from operator import attrgetter
 
 from dbspec.diagnostics import (
     DatabaseLoadDiagnostic,
@@ -48,6 +49,11 @@ class DBSpecLoadError(DBSpecError):
             msg = "\n\n".join(map(str, self.errors))
 
         super().__init__(msg)
+
+    @property
+    def count(self) -> int:
+        """Return the number of errors represented."""
+        return sum(map(attrgetter("count"), self.errors)) if self.errors else 1
 
 
 class DBSpecModelError(DBSpecError):

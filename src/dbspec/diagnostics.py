@@ -4,9 +4,11 @@ Error diagnostics include a message and optional source location(s)
 information. Diagnostics can be file or database scoped.
 """
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from textwrap import indent
 
 from dbspec.models import DBSpecModel
 
@@ -86,6 +88,11 @@ class ModelDiagnostic:
             _as_typed_tuple(self.objects, DBSpecModel, "objects"),
         )
 
+    def __str__(self) -> str:
+        """Format the diagnostic, alongside its model objects."""
+        objects = "\n".join(map(str, self.objects))
+        return f"{self.message}:\n{indent(objects, '  ')}"
+
 
 @dataclass(frozen=True)
 class FileDiagnostic:
@@ -103,6 +110,15 @@ class FileDiagnostic:
         object.__setattr__(
             self, "line_numbers", _as_int_tuple(self.line_numbers)
         )
+
+    def __str__(self) -> str:
+        """Format the diagnostic, with line numbers if applicable."""
+        if not self.line_numbers:
+            return self.message
+
+        numbers = ", ".join(map(str, self.line_numbers))
+        label = "line" if len(self.line_numbers) == 1 else "lines"
+        return f"{label} {numbers} - {self.message} ??? happy with format ???"
 
 
 @dataclass(frozen=True)
@@ -122,9 +138,25 @@ class FileLocation:
             self, "line_numbers", _as_int_tuple(self.line_numbers)
         )
 
+    def __str__(self) -> str:
+        """Format the file location, with line numbers if applicable."""
+        if not self.line_numbers:
+            return str(self.path)
 
-class DatabaseLoadDiagnostic:
+        numbers = ", ".join(map(str, self.line_numbers))
+        label = "line" if len(self.line_numbers) == 1 else "lines"
+        return f"{self.path} ({label} {numbers}) ??? happy with format ???"
+
+
+class DatabaseLoadDiagnostic(ABC):
     """Base class for database-scoped load-error diagnostics."""
+
+    @abstractmethod
+    def __str__(self) -> str: ...  # noqa: D105
+
+    @property
+    @abstractmethod
+    def count(self) -> int: ...  # noqa: D102
 
 
 @dataclass(frozen=True)
@@ -142,6 +174,16 @@ class DBFileDiagnostic(DatabaseLoadDiagnostic):
             _as_typed_tuple(self.diagnostics, FileDiagnostic, "diagnostics"),
         )
 
+    def __str__(self) -> str:
+        """Format the collection, alongside its path."""
+        diagnostics = "\n".join(map(str, self.diagnostics))
+        return f"{self.path}:\n{indent(diagnostics, '  ')}"
+
+    @property
+    def count(self) -> int:
+        """Return the number of error diagnostics represented."""
+        return len(self.diagnostics)
+
 
 @dataclass(frozen=True)
 class DBModelDiagnostic(DatabaseLoadDiagnostic):
@@ -157,3 +199,13 @@ class DBModelDiagnostic(DatabaseLoadDiagnostic):
             "locations",
             _as_typed_tuple(self.locations, FileLocation, "locations"),
         )
+
+    def __str__(self) -> str:
+        """Format the diagnostic, alongside its file locations."""
+        locations = "\n".join(map(str, self.locations))
+        return f"{self.message}:\n{indent(locations, '  ')}"
+
+    @property
+    def count(self) -> int:
+        """Return the number of error diagnostics represented."""
+        return 1
