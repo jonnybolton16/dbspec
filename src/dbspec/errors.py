@@ -1,5 +1,9 @@
 """DBSpec exception types."""
 
+from collections.abc import Iterable
+
+from dbspec.diagnostics import FileDiagnostic, _as_typed_tuple
+
 
 class DBSpecError(Exception):
     """Base class for all DBSpec exceptions."""
@@ -7,6 +11,16 @@ class DBSpecError(Exception):
 
 class DBSpecFileError(DBSpecError):
     """Raised when a DBSpec file cannot be processed."""
+
+    def __init__(
+        self, errors: str | FileDiagnostic | Iterable[FileDiagnostic]
+    ) -> None:
+        """Accept either a single message or file-error diagnostics."""
+        if isinstance(errors, str):
+            errors = FileDiagnostic(errors)
+
+        self.errors = _as_typed_tuple(errors, FileDiagnostic, "errors")
+        super().__init__("\n".join(map(str, self.errors)))
 
 
 class DBSpecLoadError(DBSpecError):
