@@ -6,6 +6,7 @@ information. Diagnostics can be file or database scoped.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 
 def _as_tuple[T](values: T | Iterable[T]) -> tuple[T, ...]:
@@ -78,4 +79,58 @@ class FileDiagnostic:
         """Normalize line numbers."""
         object.__setattr__(
             self, "line_numbers", _as_int_tuple(self.line_numbers)
+        )
+
+
+@dataclass(frozen=True)
+class FileLocation:
+    """A location within a DBSpec file.
+
+    An empty `line_numbers` indicates that the location refers to the
+    file as a whole.
+    """
+
+    path: Path
+    line_numbers: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Normalize line numbers."""
+        object.__setattr__(
+            self, "line_numbers", _as_int_tuple(self.line_numbers)
+        )
+
+
+class DatabaseLoadDiagnostic:
+    """Base class for database-scoped load-error diagnostics."""
+
+
+@dataclass(frozen=True)
+class DBFileDiagnostic(DatabaseLoadDiagnostic):
+    """A database-scoped collection of diagnostics for a single file."""
+
+    path: Path
+    diagnostics: tuple[FileDiagnostic, ...]
+
+    def __post_init__(self) -> None:
+        """Normalize diagnostics."""
+        object.__setattr__(
+            self,
+            "diagnostics",
+            _as_typed_tuple(self.diagnostics, FileDiagnostic, "diagnostics"),
+        )
+
+
+@dataclass(frozen=True)
+class DBModelDiagnostic(DatabaseLoadDiagnostic):
+    """A database-scoped error diagnostic involving multiple files."""
+
+    message: str
+    locations: tuple[FileLocation, ...]
+
+    def __post_init__(self) -> None:
+        """Normalize locations."""
+        object.__setattr__(
+            self,
+            "locations",
+            _as_typed_tuple(self.locations, FileLocation, "locations"),
         )

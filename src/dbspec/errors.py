@@ -2,7 +2,11 @@
 
 from collections.abc import Iterable
 
-from dbspec.diagnostics import FileDiagnostic, _as_typed_tuple
+from dbspec.diagnostics import (
+    DatabaseLoadDiagnostic,
+    FileDiagnostic,
+    _as_typed_tuple,
+)
 
 
 class DBSpecError(Exception):
@@ -25,6 +29,24 @@ class DBSpecFileError(DBSpecError):
 
 class DBSpecLoadError(DBSpecError):
     """Raised when a DBSpec file or directory cannot be loaded."""
+
+    def __init__(
+        self,
+        errors: str
+        | DatabaseLoadDiagnostic
+        | Iterable[DatabaseLoadDiagnostic],
+    ) -> None:
+        """Accept either a single message or load-error diagnostics."""
+        if isinstance(errors, str):
+            self.errors = ()
+            msg = errors
+        else:
+            self.errors = _as_typed_tuple(
+                errors, DatabaseLoadDiagnostic, "errors"
+            )
+            msg = "\n\n".join(map(str, self.errors))
+
+        super().__init__(msg)
 
 
 class DBSpecModelError(DBSpecError):
