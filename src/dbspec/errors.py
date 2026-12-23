@@ -7,6 +7,7 @@ from dbspec.diagnostics import (
     DatabaseLoadDiagnostic,
     FileDiagnostic,
     ModelDiagnostic,
+    _as_sorted_typed_tuple,
     _as_typed_tuple,
 )
 
@@ -25,7 +26,7 @@ class DBSpecFileError(DBSpecError):
         if isinstance(errors, str):
             errors = FileDiagnostic(errors)
 
-        self.errors = _as_typed_tuple(errors, FileDiagnostic, "errors")
+        self.errors = _as_sorted_typed_tuple(errors, FileDiagnostic, "errors")
         super().__init__("\n".join(map(str, self.errors)))
 
 
@@ -43,7 +44,7 @@ class DBSpecLoadError(DBSpecError):
             self.errors = ()
             msg = errors
         else:
-            self.errors = _as_typed_tuple(
+            self.errors = _as_sorted_typed_tuple(
                 errors, DatabaseLoadDiagnostic, "errors"
             )
             msg = "\n\n".join(map(str, self.errors))
