@@ -4,18 +4,30 @@ Utilities for loading DBSpec files. Files are discovered and read by the
 loader, with their content passed to the parser.
 """
 
-from collections import Counter
+from collections import defaultdict
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from dbspec.errors import (
-    DBSpecError,
-    DBSpecFileError,
-    DBSpecLoadError,
-    DBSpecModelError,
+from dbspec.base import DBSpecFileModel
+from dbspec.diagnostics import (
+    DatabaseLoadDiagnostic,
+    DBFileDiagnostic,
+    DBModelDiagnostic,
+    FileDiagnostic,
+    FileLocation,
 )
-from dbspec.models import Database, DBSpecFileModel, Table
+from dbspec.errors import DBSpecFileError, DBSpecLoadError, DBSpecModelError
+from dbspec.models import Database, Table, TableName
 from dbspec.parser import parse_dbspec_file
+
+
+@dataclass(frozen=True)
+class LoadedFile[T: DBSpecFileModel]:
+    """A DBSpec-file path and its associated model object."""
+
+    display_path: Path
+    model: T
 
 
 class SymlinkPolicy(StrEnum):
@@ -94,22 +106,22 @@ def load_database(
     requested_path = path
     path = _resolve_or_raise(requested_path)
 
-    # initialise model and error collections
-    models: list[DBSpecFileModel] = []
-    errors: list[DBSpecError] = []
+    # initialise file and error collections
+    files: list[LoadedFile[DBSpecFileModel]] = []
+    errors: list[DatabaseLoadDiagnostic] = []
 
-    def collect_file(filepath: Path) -> None:
+    def collect_file(filepath: Path, display_path: Path) -> None:
         try:
-            models.append(parse_dbspec_file(filepath))
+            files.append(LoadedFile(display_path, parse_dbspec_file(filepath)))
         except DBSpecFileError as e:
-            errors.append(e)
+            errors.append(DBFileDiagnostic(display_path, e.errors))
 
     # handle single file
     if path.is_file():
         if path.suffix != ".dbspec":
             msg = f"Not a .dbspec file: {_quote(requested_path)}"
             raise DBSpecLoadError(msg)
-        collect_file(path)
+        collect_file(path, requested_path)
 
     # handle directory
     elif path.is_dir():
@@ -133,6 +145,7 @@ def load_database(
             # process each file in the directory
             for filename in filenames:
                 filepath = dirpath / filename
+                display_path = filepath.relative_to(path)
 
                 # handle unresolved file symlinks
                 if filepath.is_symlink():
@@ -142,8 +155,8 @@ def load_database(
                     elif symlink_policy == SymlinkPolicy.RAISE:
                         # raise
                         msg = (
-                            "Symlink encountered while traversing directory: "
-                            f"{_quote(filepath.relative_to(path))}"
+                            "Symlink encountered while traversing "
+                            f"directory: {_quote(display_path)}"
                         )
                         raise DBSpecLoadError(msg)
                     elif symlink_policy == SymlinkPolicy.SKIP:
@@ -152,7 +165,7 @@ def load_database(
 
                 # skip non-.dbspec files, and other non-regular files
                 if filepath.is_file() and filepath.suffix == ".dbspec":
-                    collect_file(filepath)
+                    collect_file(filepath, display_path)
 
     # handle neither
     else:
@@ -162,19 +175,22 @@ def load_database(
     # raise file-level errors before carrying out db-level validation
     if errors:
         raise DBSpecLoadError(errors)
-    if not models:
+    if not files:
         msg = "No .dbspec files found"
         raise DBSpecLoadError(msg)
 
     # pre-build db-level validation:
     #  no duplicate tables
-    for table_name, count in Counter(
-        model.identifier for model in models if isinstance(model, Table)
-    ).items():
-        if count > 1:
+    tables_by_name: defaultdict[TableName, list[Path]] = defaultdict(list)
+    for file in files:
+        if isinstance(file.model, Table):
+            tables_by_name[file.model.identifier].append(file.display_path)
+    for table_name, display_paths in tables_by_name.items():
+        if len(display_paths) > 1:
             errors.append(
-                DBSpecModelError(
-                    f"Duplicate table definition for {str(table_name)!r}"
+                DBModelDiagnostic(
+                    f"Duplicate table definition for {str(table_name)!r}",
+                    map(FileLocation, display_paths),
                 )
             )
 
@@ -184,15 +200,18 @@ def load_database(
 
     # build database
     database = Database()
-    for model in models:
-        if isinstance(model, Table):
+    for file in files:
+        if isinstance(file.model, Table):
             try:
-                database.add_table(model)
+                database.add_table(file.model)
             except DBSpecModelError as e:
-                errors.append(e)
+                errors.append(
+                    DBFileDiagnostic(file.display_path, FileDiagnostic(str(e)))
+                )
         else:
             msg = (
-                f"Database loading not implemented for {type(model).__name__}"
+                "Database loading not implemented "
+                f"for {type(file.model).__name__}"
             )
             raise NotImplementedError(msg)
 
@@ -204,6 +223,6 @@ def load_database(
     try:
         database.validate()
     except DBSpecModelError as e:
-        raise DBSpecLoadError(*e.args) from e
+        raise DBSpecLoadError(map(convert_model_to_location, e.errors)) from e
 
     return database

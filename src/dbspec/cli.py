@@ -87,7 +87,9 @@ def main() -> int:
         try:
             db = load_database(args.path, args.symlink_policy)
         except DBSpecLoadError as e:
-            return _error(e)
+            s = "" if e.count == 1 else "S"
+            msg = f"!!! DBSPEC CHECK FAILED WITH {e.count} ERROR{s} !!!"
+            return _error("\n\n".join((msg, str(e), msg)))
         print(f"DBSpec check successful!\n{len(db.tables)} tables found")
         return 0
 

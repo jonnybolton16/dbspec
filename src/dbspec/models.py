@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 
+from dbspec.base import DBSpecFileModel, DBSpecModel
+from dbspec.diagnostics import ModelDiagnostic
 from dbspec.errors import DBSpecModelError
 from dbspec.identifiers import is_identifier
 
@@ -24,16 +26,8 @@ def _strip_string_attrs(obj: object, *attrs: str) -> None:
             object.__setattr__(obj, attr_name, value.strip())
 
 
-class DBSpecFileModel:
-    """Base class for DBSpec file type models.
-
-    Models representing the main component of a DBSpec file, such as
-    `Table`, should inherit from this class.
-    """
-
-
 @dataclass(frozen=True)
-class Identity:
+class Identity(DBSpecModel):
     """A column identity definition.
 
     For columns with the `IDENTITY` property.
@@ -50,7 +44,7 @@ class Identity:
 
 
 @dataclass(frozen=True)
-class Column:
+class Column(DBSpecModel):
     """A table column definition."""
 
     name: str
@@ -96,7 +90,7 @@ class Column:
 
 
 @dataclass(frozen=True)
-class Key:
+class Key(DBSpecModel):
     """A base table key definition.
 
     Subclasses include `PrimaryKey`, `UniqueKey` and `ForeignKey`.
@@ -219,7 +213,7 @@ class ForeignKey(Key):
 
 
 @dataclass(frozen=True)
-class TableName:
+class TableName(DBSpecModel):
     """A table name definition.
 
     For fully-qualified table names, including their schema.
@@ -393,7 +387,7 @@ class Table(DBSpecFileModel):
 
 
 @dataclass(frozen=True)
-class Database:
+class Database(DBSpecModel):
     """A SQL database definition.
 
     Add tables using the `add_table` method.
@@ -433,7 +427,7 @@ class Database:
             - Referenced columns must form a primary or unique key
             - Column data types either side of the reference must match
         """
-        errors: list[DBSpecModelError] = []
+        errors: list[ModelDiagnostic] = []
 
         # validate foreign-key references
         for table in self.tables.values():
@@ -445,7 +439,7 @@ class Database:
                         f"Foreign key referenced table {str(fk.ref_table)!r} "
                         "does not exist in the database"
                     )
-                    errors.append(DBSpecModelError(msg))
+                    errors.append(ModelDiagnostic(msg, fk))
                     continue  # table existence required for further checks
 
                 # referenced columns exist
@@ -458,7 +452,7 @@ class Database:
                         f"Foreign key referenced column(s) {missing} do not "
                         f"exist in its referenced table {str(ref_table)!r}"
                     )
-                    errors.append(DBSpecModelError(msg))
+                    errors.append(ModelDiagnostic(msg, (fk, ref_table)))
                     continue  # column existence required for further checks
 
                 # referenced columns form a primary key/unique
@@ -469,7 +463,7 @@ class Database:
                         "do not form a primary key or unique constraint "
                         f"in its referenced table {str(ref_table)!r}"
                     )
-                    errors.append(DBSpecModelError(msg))
+                    errors.append(ModelDiagnostic(msg, (fk, ref_table)))
 
                 # column data types match
                 for col_name, ref_col_name in fk.column_pairs:
@@ -481,7 +475,7 @@ class Database:
                             f"column {str(ref_col)!r} have mismatched data "
                             f"types: {col.datatype!r} / {ref_col.datatype!r}"
                         )
-                        errors.append(DBSpecModelError(msg))
+                        errors.append(ModelDiagnostic(msg, (fk, col, ref_col)))
 
         if errors:
             raise DBSpecModelError(errors)
