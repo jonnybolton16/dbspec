@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from dbspec.base import DBSpecFileModel
 from dbspec.diagnostics import (
     DatabaseLoadDiagnostic,
     DBFileDiagnostic,
@@ -17,7 +18,7 @@ from dbspec.diagnostics import (
     FileLocation,
 )
 from dbspec.errors import DBSpecFileError, DBSpecLoadError, DBSpecModelError
-from dbspec.models import Database, DBSpecFileModel, Table, TableName
+from dbspec.models import Database, Table, TableName
 from dbspec.parser import parse_dbspec_file
 
 

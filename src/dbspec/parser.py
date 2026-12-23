@@ -12,12 +12,12 @@ from itertools import chain
 from pathlib import Path
 import re
 
+from dbspec.base import DBSpecFileModel
 from dbspec.diagnostics import FileDiagnostic
 from dbspec.errors import DBSpecFileError, DBSpecModelError, DBSpecParseError
 from dbspec.identifiers import BRACKETED_IDENTIFIER, VALID_IDENTIFIER
 from dbspec.models import (
     Column,
-    DBSpecFileModel,
     ForeignKey,
     Identity,
     Key,

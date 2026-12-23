@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 
+from dbspec.base import DBSpecFileModel, DBSpecModel
 from dbspec.diagnostics import ModelDiagnostic
 from dbspec.errors import DBSpecModelError
 from dbspec.identifiers import is_identifier
@@ -23,22 +24,6 @@ def _strip_string_attrs(obj: object, *attrs: str) -> None:
         value = getattr(obj, attr_name)
         if value is not None:
             object.__setattr__(obj, attr_name, value.strip())
-
-
-class DBSpecModel:
-    """Base class for DBSpec models.
-
-    All models representing any component of a DBSpec file should
-    inherit from this class.
-    """
-
-
-class DBSpecFileModel(DBSpecModel):
-    """Base class for DBSpec file type models.
-
-    Models representing the main component of a DBSpec file, such as
-    `Table`, should inherit from this class.
-    """
 
 
 @dataclass(frozen=True)

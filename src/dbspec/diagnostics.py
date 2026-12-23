@@ -11,7 +11,7 @@ from pathlib import Path
 from textwrap import indent
 from typing import Protocol, Self
 
-from dbspec.models import DBSpecModel
+from dbspec.base import DBSpecModel
 
 
 def _as_tuple[T](values: T | Iterable[T]) -> tuple[T, ...]:

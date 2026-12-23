@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from operator import attrgetter
 
+from dbspec.base import DBSpecError
 from dbspec.diagnostics import (
     DatabaseLoadDiagnostic,
     FileDiagnostic,
@@ -10,10 +11,6 @@ from dbspec.diagnostics import (
     _as_sorted_typed_tuple,
     _as_typed_tuple,
 )
-
-
-class DBSpecError(Exception):
-    """Base class for all DBSpec exceptions."""
 
 
 class DBSpecFileError(DBSpecError):
